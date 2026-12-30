@@ -10,16 +10,20 @@
       1. -Fetch : clona depot_tools, ejecuta `fetch --nohooks chromium`,
                   hace checkout del tag 159.0.8154.112 y `gclient sync`
                   (con hooks: descarga clang, sysroot/PDB tools, etc.).
-      2. -Apply : verifica el vendor (SHA-256 + series), ejecuta
-                  utils/prune_binaries.py, utils/patches.py apply y
-                  utils/domain_substitution.py apply sobre el arbol.
-      3. -Build : copia chromium/args.gn a <src>/out/kuruf/args.gn, prepara el
+      2. -Apply : verifica los vendors (SHA-256 + series), ejecuta
+                  utils/prune_binaries.py, utils/patches.py apply (pila
+                  principal y despues los parches de ungoogled-chromium-windows
+                  salvo -WithoutWinPatches) y utils/domain_substitution.py apply.
+      3. -Build : aplica la marca con scripts/apply-branding.py --src <src>,
+                  copia chromium/args.gn a <src>/out/kuruf/args.gn, prepara el
                   overlay de marca en <workdir>/kuruf-overlay, ejecuta
                   `gn gen out/kuruf` y `autoninja -C out/kuruf <targets>`.
 
-    NO se ha ejecutado hasta el final en el entorno de desarrollo de Kuruf
-    (no hay Visual Studio, depot_tools ni ~100 GB libres). La sintaxis del
-    script si esta validada con PowerShell 5.1.
+    Requisitos: Visual Studio 2026 (>= 18.0) con MSVC x64 y Windows SDK
+    10.0.28000.0 (ver docs/CHROMIUM_FORK.md). NO se ha ejecutado hasta el
+    final en el entorno de desarrollo de Kuruf (no hay Visual Studio ni
+    ~100 GB libres). La sintaxis del script si esta validada con
+    PowerShell 5.1.
 
 .PARAMETER WorkDir
     Directorio de trabajo. Contiene depot_tools/, chromium/ (con src/),
@@ -48,6 +52,11 @@
     Pasa --fail-on-unused-args a `gn gen`. Desactivado por defecto porque un
     flag valido pero no cargado en una plataforma concreta haria fallar gn.
 
+.PARAMETER WithoutWinPatches
+    Omite los parches de chromium\upstream\ungoogled-chromium-windows en
+    -Apply. Por defecto se aplican todos (despues de la pila principal de
+    ungoogled-chromium y antes de domain_substitution.py).
+
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-chromium.ps1 -Check
 
@@ -63,6 +72,7 @@ param(
     [switch]$All,
     [switch]$Check,
     [switch]$FailOnUnusedArgs,
+    [switch]$WithoutWinPatches,
     [string[]]$Target = @("chrome")
 )
 
@@ -70,12 +80,15 @@ $ErrorActionPreference = "Stop"
 
 $ChromiumVersion = "159.0.8154.112"
 $UpstreamTag = "159.0.8154.112-1"
+$WinUpstreamTag = "159.0.8154.112-1.1"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $VendorDir = Join-Path $RepoRoot "chromium\upstream\ungoogled-chromium"
+$WinVendorDir = Join-Path $RepoRoot "chromium\upstream\ungoogled-chromium-windows"
 $ArgsGnSrc = Join-Path $RepoRoot "chromium\args.gn"
 $OverlaySrc = Join-Path $RepoRoot "chromium\overlay"
 $CheckVendor = Join-Path $RepoRoot "scripts\check-chromium-vendor.py"
+$ApplyBranding = Join-Path $RepoRoot "scripts\apply-branding.py"
 
 # ---------------------------------------------------------------------------
 # Utilidades de salida
@@ -226,6 +239,39 @@ function Assert-ChromiumVersion {
     Write-Ok ("version de Chromium en el arbol: " + $actual)
 }
 
+function Test-WinVendor {
+    # Equivalente a verify_win_vendor de build-chromium-cross-win.sh:
+    # comprueba SHA256SUMS y que todos los parches de patches\series existen.
+    param([Parameter(Mandatory = $true)][string]$VendorRoot)
+    $sumsFile = Join-Path $VendorRoot "SHA256SUMS"
+    if (-not (Test-Path -LiteralPath $sumsFile)) { Fail ("falta " + $sumsFile) }
+    $fileCount = 0
+    foreach ($line in (Get-Content -LiteralPath $sumsFile)) {
+        if (-not $line -or -not $line.Trim()) { continue }
+        $parts = $line.Trim() -split "\s+", 2
+        if ($parts.Count -ne 2) { Fail ("linea invalida en " + $sumsFile + ": " + $line) }
+        $expected = $parts[0].ToLowerInvariant()
+        $relOriginal = $parts[1].Trim()
+        $full = Join-Path $VendorRoot ($relOriginal.Replace("/", "\"))
+        if (-not (Test-Path -LiteralPath $full)) { Fail ("falta archivo del vendor Windows: " + $relOriginal) }
+        $actual = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $expected) { Fail ("SHA-256 no coincide en vendor Windows: " + $relOriginal) }
+        $fileCount += 1
+    }
+    $seriesFile = Join-Path $VendorRoot "patches\series"
+    if (-not (Test-Path -LiteralPath $seriesFile)) { Fail ("falta " + $seriesFile) }
+    $patchCount = 0
+    foreach ($line in (Get-Content -LiteralPath $seriesFile)) {
+        if (-not $line) { continue }
+        $entry = ($line -split "#", 2)[0].Trim()
+        if (-not $entry) { continue }
+        $patchPath = Join-Path (Join-Path $VendorRoot "patches") ($entry.Replace("/", "\"))
+        if (-not (Test-Path -LiteralPath $patchPath)) { Fail ("parche de series ausente en vendor Windows: " + $entry) }
+        $patchCount += 1
+    }
+    Write-Ok ("vendor Windows verificado: " + $fileCount + " archivos SHA-256, " + $patchCount + " parches en series")
+}
+
 # ---------------------------------------------------------------------------
 # Comprobacion de requisitos
 # ---------------------------------------------------------------------------
@@ -255,21 +301,43 @@ function Test-Requirements {
     if (Test-Path -LiteralPath $depotTools) { Write-Ok ("depot_tools ya clonado en " + $depotTools) }
     else { Write-Info ("depot_tools se clonara en " + $depotTools + " al ejecutar -Fetch") }
 
-    # Visual Studio Build Tools (vswhere)
+    # Visual Studio 2026 (>= 18.0) con MSVC x64 (vswhere; exigido por Chromium 159)
     $pf86 = [System.Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
     $vswhere = $null
     if ($pf86) { $vswhere = Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe" }
     if ($vswhere -and (Test-Path -LiteralPath $vswhere)) {
         $vsPath = $null
         try {
-            $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+            $vsPath = & $vswhere -latest -products * -version "[18.0,19.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
         }
         catch { $vsPath = $null }
-        if ($vsPath) { Write-Ok ("Visual Studio con MSVC x64: " + (@($vsPath)[0])) }
-        else { Write-Warn "vswhere no encuentra Visual Studio Build Tools con MSVC x64. Instala 'Visual Studio Build Tools 2022' + 'Desktop development with C++' + Windows SDK (ver docs/CHROMIUM_FORK.md)." }
+        if ($vsPath) { Write-Ok ("Visual Studio 2026 (>= 18.0) con MSVC x64: " + (@($vsPath)[0])) }
+        else { Fail "vswhere no encuentra Visual Studio 2026 (>= 18.0) con MSVC x64. Instala 'Visual Studio 2026' + la carga 'Desktop development with C++' (ver docs/CHROMIUM_FORK.md)." }
     }
     else {
-        Write-Warn "no se encuentra vswhere.exe: probablemente falten Visual Studio Build Tools 2022 (carga de trabajo 'Desktop development with C++' y Windows 10/11 SDK)."
+        Fail "no se encuentra vswhere.exe: instala Visual Studio 2026 (>= 18.0) con 'Desktop development with C++' y el Windows SDK 10.0.28000.0 (ver docs/CHROMIUM_FORK.md)."
+    }
+
+    # Windows SDK 10.0.28000.0 (Chromium 159): carpetas Include y Lib
+    $sdkVersion = "10.0.28000.0"
+    $sdkRoot = $null
+    try {
+        $sdkRoot = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots" -Name "KitsRoot10" -ErrorAction Stop).KitsRoot10
+    }
+    catch { $sdkRoot = $null }
+    if (-not $sdkRoot -and $pf86) { $sdkRoot = Join-Path $pf86 "Windows Kits\10" }
+    if ($sdkRoot) {
+        $sdkInclude = Join-Path $sdkRoot ("Include\" + $sdkVersion)
+        $sdkLib = Join-Path $sdkRoot ("Lib\" + $sdkVersion)
+        if ((Test-Path -LiteralPath $sdkInclude) -and (Test-Path -LiteralPath $sdkLib)) {
+            Write-Ok ("Windows SDK " + $sdkVersion + " (Include y Lib presentes en " + $sdkRoot + ")")
+        }
+        else {
+            Fail ("no se encuentra el Windows SDK " + $sdkVersion + " en " + $sdkRoot + " (faltan Include\" + $sdkVersion + " y/o Lib\" + $sdkVersion + "). Instala el Windows SDK 10.0.28000.2270 que exige Chromium 159 (ver docs/CHROMIUM_FORK.md).")
+        }
+    }
+    else {
+        Fail ("no se encuentra la raiz del Windows SDK (KitsRoot10); instala el Windows SDK " + $sdkVersion + " (ver docs/CHROMIUM_FORK.md).")
     }
 
     # Long paths (necesario para el arbol de Chromium en Windows)
@@ -307,7 +375,9 @@ function Test-Requirements {
     if (-not (Test-Path -LiteralPath $ArgsGnSrc)) { Fail ("falta " + $ArgsGnSrc) }
     if (-not (Test-Path -LiteralPath $OverlaySrc)) { Fail ("falta " + $OverlaySrc) }
     if (-not (Test-Path -LiteralPath $VendorDir)) { Fail ("falta " + $VendorDir) }
-    Write-Ok "chromium/args.gn, chromium/overlay y vendor de ungoogled presentes"
+    if (-not (Test-Path -LiteralPath $WinVendorDir)) { Fail ("falta " + $WinVendorDir) }
+    if (Test-Path -LiteralPath $ApplyBranding) { Write-Ok "chromium/args.gn, chromium/overlay, vendor de ungoogled (+ Windows) y scripts/apply-branding.py presentes" }
+    else { Write-Warn ("falta " + $ApplyBranding + " (necesario para -Build: aplica la marca antes de gn gen)") }
 
     $srcDir = Join-Path $WorkDir "chromium\src"
     if (Test-Path -LiteralPath (Join-Path $srcDir ".git")) {
@@ -380,8 +450,9 @@ function Invoke-ApplyStep {
     $py = Find-Python
     if (-not $py) { Fail "se requiere Python 3.8+ para las utilidades de ungoogled." }
 
-    Write-Info "verificando el vendor (SHA-256 + series) antes de tocar el arbol"
+    Write-Info "verificando los vendors (SHA-256 + series) antes de tocar el arbol"
     Invoke-PythonStep -Py $py -Arguments @($CheckVendor) -Cwd $RepoRoot
+    Test-WinVendor -VendorRoot $WinVendorDir
 
     $marker = Join-Path $srcDir ".kuruf-patched"
     if (Test-Path -LiteralPath $marker) {
@@ -410,6 +481,20 @@ function Invoke-ApplyStep {
     Write-Info ("patches.py apply (107 parches de ungoogled-chromium " + $UpstreamTag + ")")
     Invoke-PythonStep -Py $py -Arguments @((Join-Path $utilsDir "patches.py"), "apply", $srcDir, (Join-Path $RepoRoot ($vendorRel + "\patches"))) -Cwd $RepoRoot
 
+    # Parches especificos de Windows de ungoogled-chromium-windows: despues de
+    # la pila principal y antes de domain_substitution.py (mismo orden que el
+    # build cruzado). En Windows nativo se aplican los 25; -WithoutWinPatches
+    # los omite.
+    $winPatchesMode = "all"
+    if ($WithoutWinPatches) {
+        $winPatchesMode = "none"
+        Write-Info "parches de ungoogled-chromium-windows omitidos (-WithoutWinPatches)"
+    }
+    else {
+        Write-Info ("patches.py apply (parches de Windows de ungoogled-chromium-windows " + $WinUpstreamTag + ", tras la pila principal)")
+        Invoke-PythonStep -Py $py -Arguments @((Join-Path $utilsDir "patches.py"), "apply", $srcDir, (Join-Path $WinVendorDir "patches")) -Cwd $RepoRoot
+    }
+
     Write-Info "domain_substitution.py apply"
     Invoke-PythonStep -Py $py -Arguments @(
         (Join-Path $utilsDir "domain_substitution.py"), "apply",
@@ -420,7 +505,8 @@ function Invoke-ApplyStep {
     ) -Cwd $RepoRoot
 
     $stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    [System.IO.File]::WriteAllText($marker, ("ungoogled-chromium " + $UpstreamTag + " applied " + $stamp + [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
+    $markerText = "ungoogled-chromium " + $UpstreamTag + " + ungoogled-chromium-windows " + $WinUpstreamTag + " (win-patches=" + $winPatchesMode + ") applied " + $stamp + [Environment]::NewLine
+    [System.IO.File]::WriteAllText($marker, $markerText, (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "parches y sustitucion de dominios aplicados"
 }
 
@@ -460,6 +546,17 @@ function Invoke-BuildStep {
     Copy-Item -LiteralPath $ArgsGnSrc -Destination (Join-Path $stage "args.gn") -Force
     Write-Ok ("overlay de marca copiado a " + $stage)
 
+    # Marca de Kuruf en el arbol: args.gn usa branding_path_component/product/
+    # file, que esperan chrome/app/theme/kuruf/ (BRANDING + recursos). Se aplica
+    # tras los parches/dominios (-Apply) y antes de `gn gen`.
+    if (-not (Test-Path -LiteralPath $ApplyBranding)) {
+        Fail ("falta " + $ApplyBranding + "; es necesario para aplicar la marca antes de gn gen")
+    }
+    $py = Find-Python
+    if (-not $py) { Fail "se requiere Python 3.8+ para ejecutar scripts/apply-branding.py" }
+    Write-Info ("aplicando marca de Kuruf en el arbol (apply-branding.py --src " + $srcDir + ")")
+    Invoke-PythonStep -Py $py -Arguments @($ApplyBranding, "--src", $srcDir) -Cwd $RepoRoot
+
     $genArgs = @("gen", "out/kuruf")
     if ($FailOnUnusedArgs) { $genArgs += "--fail-on-unused-args" }
     Write-Info "gn gen out/kuruf"
@@ -495,12 +592,13 @@ if ($All) {
 
 $anyStep = ($Fetch -or $Apply -or $Build)
 if (-not $anyStep -and -not $Check) {
-    Write-Host "Uso: scripts\build-chromium.ps1 [-WorkDir DIR] (-Fetch|-Apply|-Build|-All) [-Target chrome[,chromedriver]] [-Check] [-FailOnUnusedArgs]" -ForegroundColor Yellow
+    Write-Host "Uso: scripts\build-chromium.ps1 [-WorkDir DIR] (-Fetch|-Apply|-Build|-All) [-Target chrome[,chromedriver]] [-Check] [-FailOnUnusedArgs] [-WithoutWinPatches]" -ForegroundColor Yellow
     Write-Host "Ejemplos:"
     Write-Host "  scripts\build-chromium.ps1 -Check"
     Write-Host "  scripts\build-chromium.ps1 -WorkDir D:\kuruf-build -All"
     Write-Host "  scripts\build-chromium.ps1 -WorkDir D:\kuruf-build -Build -Target chrome,chromedriver"
-    Write-Host "Nota: este script NO se ha ejecutado de principio a fin en el entorno de desarrollo (sin Visual Studio ni ~100 GB); solo se ha validado su sintaxis."
+    Write-Host "  scripts\build-chromium.ps1 -WorkDir D:\kuruf-build -Apply -WithoutWinPatches"
+    Write-Host "Nota: este script NO se ha ejecutado de principio a fin en el entorno de desarrollo (sin Visual Studio 2026 ni ~100 GB); solo se ha validado su sintaxis."
     exit 2
 }
 

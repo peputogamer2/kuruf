@@ -8,9 +8,13 @@
     (python, python3 o py -3). Si se pasa -Gn, tambien valida la sintaxis de
     args.gn con `gn format --stdin`.
 
-    Comprueba: checksums SHA-256 y series del vendor ungoogled-chromium,
-    flags GN verificados en args.gn/args.linux.gn, overlay de marca (iconos,
-    BRANDING, .desktop, politicas JSON), scripts de build y docs/CHROMIUM_FORK.md.
+    Comprueba: checksums SHA-256, series y tag de los vendors
+    ungoogled-chromium y ungoogled-chromium-windows, flags GN verificados en
+    args.gn/args.linux.gn (incluido branding_path_*), overlay de marca (iconos,
+    BRANDING, .desktop, politicas JSON, directorio branding/), scripts de build
+    (cabeceras, args.gn -> out/*/args.gn, args.linux.gn, target_os/target_cpu
+    cruzados, apply-branding.py antes de gn gen), sintaxis de .py/.sh/.ps1 y
+    docs/CHROMIUM_FORK.md.
 
 .PARAMETER Gn
     Ruta opcional a un binario gn para validar la sintaxis de args.gn.

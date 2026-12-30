@@ -23,6 +23,8 @@ python3 chromium/overlay/tools/generate-icons.py --out /tmp/kuruf-icons
 Tamaños de referencia (bytes): ver `scripts/verify-fork.py` o el reporte del
 agente D. Los PNG son pequeños a propósito (paleta plana + zlib nivel 9).
 
-**No están integrados aún en el build de Chromium**: son recursos del overlay
-de marca para empaquetado y para la futura integración de marca descrita en
-`chromium/overlay/README.md`.
+Estos PNG/SVG son la fuente de `chromium/overlay/tools/generate-branding.py`,
+que genera los recursos de `chromium/overlay/theme/` que
+`scripts/apply-branding.py` copia al árbol de Chromium (mecanismo oficial de
+branding por args GN; ver `chromium/overlay/README.md`). Los archivos de este
+directorio no se modifican ni se copian directamente a `src/`.

@@ -182,20 +182,18 @@ enable_remoting = false
 #     media/media_options.gni:376. Deja enable_media_remoting_rpc en false.
 enable_media_remoting = false
 
-# [U*] Sin Widevine (CDM de DRM de Google). ungoogled lo ponía a true; Kürüf lo
-#      desactiva: menos código, sin componentes CDM y sin descargas de Widevine.
-#      Verificado en third_party/widevine/cdm/widevine.gni:14 (en Chromium sin
-#      marca Google ya vale false). Contrapartida: los sitios con DRM (Netflix,
-#      Spotify web, etc.) no reproducirán contenido protegido.
-enable_widevine = false
+# [U] Widevine activado (DRM de Google) — igual que el flags.gn de ungoogled.
+#     Kürüf lo mantiene en true: los sitios con DRM (Netflix, Spotify web, etc.)
+#     deben seguir funcionando. No envía telemetría propia; el CDM solo se usa
+#     cuando una web pide contenido protegido.
+#     Verificado en third_party/widevine/cdm/widevine.gni:14.
+enable_widevine = true
 
-# [K] Sin SwiftShader (renderizado WebGL/WebGPU por software). Verificado en
-#     ui/gl/features.gni:27 (default true en escritorio; solo se usa en
-#     ui/gl/BUILD.gn). Ahorro de tamaño notable (libvk_swiftshader + ANGLE).
-#     Contrapartida: en máquinas sin GPU/VM sin aceleración, WebGL puede no
-#     estar disponible. Comentar esta línea para restaurar el comportamiento
-#     de Chromium.
-enable_swiftshader = false
+# [K] SwiftShader activado (renderizado WebGL/WebGPU por software) — valor por
+#     defecto de Chromium en escritorio. Verificado en ui/gl/features.gni:27.
+#     Se conserva para que WebGL funcione también en VMs o PCs sin aceleración
+#     por GPU; solo se usa como respaldo cuando no hay GPU.
+enable_swiftshader = true
 
 # -----------------------------------------------------------------------------
 # 4. Extensiones (¡completas!) y PDF
@@ -283,7 +281,21 @@ ffmpeg_branding = "Chrome"
 # específicos de macOS (firma, SDK, etc.); no verificado.
 
 # -----------------------------------------------------------------------------
-# 8. Flags sugeridos en el brief que NO existen en Chromium 159 (no se ponen)
+# 8. Marca de Kürüf (branding)
+# -----------------------------------------------------------------------------
+# [K] Recursos de marca en chrome/app/theme/kuruf/. scripts/apply-branding.py
+#     (invocado por los tres orquestadores, tras aplicar parches/dominios y
+#     antes de `gn gen`) copia los iconos de chromium/overlay y genera los
+#     archivos que Chromium 159 necesita para compilar con esta marca.
+#     Los tres argumentos están declarados en build/config/chrome_build.gni:94-111
+#     (declare_args) del tag 159.0.8154.112: branding_path_component,
+#     branding_path_product y branding_file_path.
+branding_path_component = "kuruf"
+branding_path_product = "kuruf"
+branding_file_path = "//chrome/app/theme/kuruf/BRANDING"
+
+# -----------------------------------------------------------------------------
+# 9. Flags sugeridos en el brief que NO existen en Chromium 159 (no se ponen)
 # -----------------------------------------------------------------------------
 # - enable_nacl: NaCl ya no está en Chromium 159 (no existe native_client/ ni
 #   ningún declare_args con ese nombre). No aplica.

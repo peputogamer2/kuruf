@@ -1,0 +1,286 @@
+name: Build Windows (cross, Ubicloud)
+
+# Compilación cruzada Linux -> Windows x64 de Kürüf (Chromium 159) en un runner
+# gestionado de Ubicloud (16 vCPU / 64 GB, ~$0,010/min; crédito de Ubicloud:
+# $2,50/mes = 250 min de este runner). Guía completa: docs/UBICLOUD.md
+#
+# Antes de lanzarlo:
+#   - El toolchain debe ser un asset público llamado <hash>.zip (10 hex): el
+#     nombre es el sha1[:10] del propio zip que produce package_from_installed.py
+#     (el zip real de Chromium 159 es e77ef8522b.zip, 1.237,4 MB, SHA-256
+#     44133904b37cc8a1177290d06c69f0330333491293195dad11e94eeca6ceda9c).
+#     OJO: 3bfcb536c8 es el TOOLCHAIN_HASH de Chromium 159 (clave
+#     GYP_MSVS_HASH_3bfcb536c8), NO el nombre del zip. El script autodetecta
+#     CUALQUIER ^[0-9a-f]{10}\.zip$ y exporta
+#     GYP_MSVS_HASH_<TOOLCHAIN_HASH del árbol>=<basename>.
+#   - Desactiva los runners "premium" en Ubicloud Console -> GitHub Runners -> Settings
+#     (vienen activados por defecto y cuestan el doble: ~$0,016/min).
+
+on:
+  workflow_dispatch:
+    inputs:
+      toolchain_url:
+        description: 'URL https pública del zip del toolchain; el asset DEBE llamarse <hash>.zip (sha1[:10] del zip, 10 hex; p. ej. e77ef8522b.zip)'
+        required: true
+        type: string
+      no_lto:
+        description: 'Compilar sin LTO (--no-lto): enlaza más rápido y con menos RAM'
+        required: false
+        default: true
+        type: boolean
+      with_win_patches:
+        description: 'Aplicar también los parches de Windows de ungoogled-chromium-windows (--with-win-patches, experimental)'
+        required: false
+        default: false
+        type: boolean
+      targets:
+        description: 'Objetivos de ninja separados por comas (vacío = mini_installer)'
+        required: false
+        default: 'mini_installer'
+        type: string
+      fail_on_unused_args:
+        description: 'Fallar si gn gen detecta args no usados (--fail-on-unused-args)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-cross
+  cancel-in-progress: false
+
+jobs:
+  build-windows-cross:
+    name: Compilar Windows x64 (cruzado)
+    runs-on: ubicloud-standard-16
+    # Límite de GitHub Actions: 6 h (360 min) por job. 350 min deja margen para
+    # descargar/subir artefactos y resúmenes sin que GitHub corte en seco.
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git python3 python3-pip curl patch xz-utils lsb-release file
+
+      - name: Descargar toolchain de Windows
+        env:
+          TOOLCHAIN_URL: ${{ inputs.toolchain_url }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TOOLCHAIN_URL" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "::error::toolchain_url debe ser una URL https pública (sin espacios)." >&2
+            exit 1
+          fi
+
+          # El script acepta CUALQUIER <hash>.zip de 10 hex en --toolchain-dir:
+          # resolve_toolchain autodetecta el basename y exporta
+          # GYP_MSVS_HASH_<TOOLCHAIN_HASH del árbol>=<basename>. El nombre del zip
+          # es el sha1[:10] del propio zip (p. ej. e77ef8522b.zip), NO el
+          # TOOLCHAIN_HASH (3bfcb536c8 es la clave GYP_MSVS_HASH_3bfcb536c8).
+          # Sin query string ni fragmento al calcular el basename.
+          url_path="${TOOLCHAIN_URL%%[?#]*}"
+          zip_name="${url_path##*/}"
+          if [[ ! "$zip_name" =~ ^[0-9a-f]{10}\.zip$ ]]; then
+            echo "::error::El asset del toolchain debe llamarse <hash>.zip (10 hex, el sha1[:10] del zip; p. ej. e77ef8522b.zip); la URL termina en '${zip_name:-<vacío>}'. Publica el zip con ese nombre exacto (no lo renombres al subirlo)." >&2
+            exit 1
+          fi
+          if [ "$zip_name" = "3bfcb536c8.zip" ]; then
+            echo "::warning::${zip_name} es el TOOLCHAIN_HASH de Chromium 159 (clave GYP_MSVS_HASH_3bfcb536c8), no el nombre del zip. El zip real se llama <sha1[:10] del zip>.zip (para Chromium 159: e77ef8522b.zip). Si gclient no encuentra o valida el toolchain, revisa el nombre del archivo."
+          fi
+
+          mkdir -p "$HOME/win_toolchain"
+          dest="$HOME/win_toolchain/${zip_name}"
+          echo "Descargando el toolchain en ${dest} ..."
+          curl -fL --retry 3 --retry-delay 5 -o "$dest" "$TOOLCHAIN_URL"
+
+          size_bytes="$(stat -c%s "$dest")"
+          echo "Tamaño descargado: ${size_bytes} bytes ($(( size_bytes / 1024 / 1024 )) MB)"
+          if [ "$size_bytes" -le 52428800 ]; then
+            echo "::error::El zip descargado ocupa ${size_bytes} bytes (<= 50 MB): no parece el toolchain real (el de Chromium 159 pesa ~1,2 GB). Comprueba que la URL es pública y apunta al asset correcto." >&2
+            exit 1
+          fi
+
+          sha="$(sha256sum "$dest" | awk '{print $1}')"
+          echo "SHA-256 del toolchain: ${sha}"
+          {
+            echo "TOOLCHAIN_ZIP_NAME=${zip_name}"
+            echo "TOOLCHAIN_ZIP_SIZE_MB=$(( size_bytes / 1024 / 1024 ))"
+            echo "TOOLCHAIN_ZIP_SHA256=${sha}"
+          } >> "$GITHUB_ENV"
+
+      - name: Comprobar requisitos del build cruzado
+        run: |
+          set -euo pipefail
+          echo "Host: $(hostname) · $(nproc) vCPU · $(free -g | awk '/^Mem:/{print $2}') GB RAM · $(lsb_release -ds 2>/dev/null || uname -sr)"
+          df -h "$RUNNER_TEMP" || true
+          bash scripts/build-chromium-cross-win.sh --check \
+            --work-dir "$RUNNER_TEMP/kuruf-cross-win" \
+            --toolchain-dir "$HOME/win_toolchain"
+
+      - name: Compilar Kürüf para Windows (cruzado)
+        id: build
+        env:
+          NO_LTO: ${{ inputs.no_lto }}
+          WITH_WIN_PATCHES: ${{ inputs.with_win_patches }}
+          FAIL_ON_UNUSED_ARGS: ${{ inputs.fail_on_unused_args }}
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          set -euo pipefail
+          parse_bool() {
+            case "${1:-}" in
+              true) echo 1 ;;
+              false) echo 0 ;;
+              *) echo "::error::valor booleano inválido: '${1:-}'" >&2; exit 1 ;;
+            esac
+          }
+          no_lto="$(parse_bool "$NO_LTO")"
+          win_patches="$(parse_bool "$WITH_WIN_PATCHES")"
+          fail_unused="$(parse_bool "$FAIL_ON_UNUSED_ARGS")"
+
+          # Los argumentos se construyen aquí, en un array, a partir de variables de
+          # entorno: los inputs nunca se interpolan en el script de shell.
+          args=(--work-dir "$RUNNER_TEMP/kuruf-cross-win" --toolchain-dir "$HOME/win_toolchain" --all)
+          if [ "$no_lto" -eq 1 ]; then args+=(--no-lto); fi
+          if [ "$win_patches" -eq 1 ]; then args+=(--with-win-patches); fi
+          if [ "$fail_unused" -eq 1 ]; then args+=(--fail-on-unused-args); fi
+
+          targets="$(printf '%s' "$TARGETS" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [ -n "$targets" ]; then
+            targets_re='^[A-Za-z0-9_.+:/@-]+([, ]+[A-Za-z0-9_.+:/@-]+)*$'
+            if [[ ! "$targets" =~ $targets_re ]]; then
+              echo "::error::targets contiene caracteres no permitidos: '${targets}'. Usa objetivos de ninja separados por comas (p. ej. mini_installer o mini_installer,chrome)." >&2
+              exit 1
+            fi
+            args+=(--target "$targets")
+          fi
+
+          echo "Ejecutando: bash scripts/build-chromium-cross-win.sh ${args[*]}"
+          start="$(date +%s)"
+          set +e
+          bash scripts/build-chromium-cross-win.sh "${args[@]}"
+          rc=$?
+          set -e
+          end="$(date +%s)"
+          duration=$(( end - start ))
+          {
+            echo "BUILD_DURATION_S=${duration}"
+            echo "BUILD_RC=${rc}"
+          } >> "$GITHUB_ENV"
+          echo "Duración del build: ${duration}s (código de salida: ${rc})"
+          exit "$rc"
+
+      - name: Mostrar tamaño y SHA-256 del instalador
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/kuruf-cross-win/chromium/src/out/cross-win"
+          if [ ! -d "$out" ]; then
+            echo "::error::No existe el directorio de salida $out." >&2
+            exit 1
+          fi
+          echo "Ejecutables .exe en $out:"
+          find "$out" -maxdepth 1 -name '*.exe' -printf '%f\t%s bytes\n' 2>/dev/null | sort | head -n 30 || true
+
+          if [ -f "$out/mini_installer.exe" ]; then
+            name="mini_installer.exe"
+            file="$out/mini_installer.exe"
+          elif [ -f "$out/chrome.exe" ]; then
+            name="chrome.exe"
+            file="$out/chrome.exe"
+            echo "::warning::No se generó mini_installer.exe (targets='${TARGETS}'); se resume chrome.exe."
+          else
+            echo "::error::El build terminó pero no se generó mini_installer.exe ni chrome.exe en $out. Revisa el valor de targets ('${TARGETS}')." >&2
+            exit 1
+          fi
+
+          size_bytes="$(stat -c%s "$file")"
+          sha="$(sha256sum "$file" | awk '{print $1}')"
+          echo "${name}: ${size_bytes} bytes ($(( size_bytes / 1024 / 1024 )) MB)"
+          echo "SHA-256 ${name}: ${sha}"
+          if [ -f "$out/chrome.exe" ] && [ "$name" != "chrome.exe" ]; then
+            echo "chrome.exe: $(stat -c%s "$out/chrome.exe") bytes · SHA-256 $(sha256sum "$out/chrome.exe" | awk '{print $1}')"
+          fi
+          {
+            echo "OUTPUT_NAME=${name}"
+            echo "OUTPUT_SIZE_BYTES=${size_bytes}"
+            echo "OUTPUT_SHA256=${sha}"
+          } >> "$GITHUB_ENV"
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuruf-win-cross-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/kuruf-cross-win/chromium/src/out/cross-win/mini_installer.exe
+            ${{ runner.temp }}/kuruf-cross-win/chromium/src/out/cross-win/chrome.exe
+          retention-days: 7
+          if-no-files-found: error
+          # Permite reintentar el mismo run sin chocar con el artefacto del intento anterior.
+          overwrite: true
+
+      - name: Resumen del build
+        if: always()
+        env:
+          NO_LTO: ${{ inputs.no_lto }}
+          WITH_WIN_PATCHES: ${{ inputs.with_win_patches }}
+          FAIL_ON_UNUSED_ARGS: ${{ inputs.fail_on_unused_args }}
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          set -euo pipefail
+          san() { printf '%s' "${1:-}" | tr -d '`' | tr '\n\r|' '   '; }
+          rc="${BUILD_RC:-}"
+          case "$rc" in
+            "") estado="no ejecutado o interrumpido (p. ej. tiempo agotado)" ;;
+            0) estado="éxito" ;;
+            *) estado="fallo (código ${rc})" ;;
+          esac
+          dur="${BUILD_DURATION_S:-}"
+          if [ -n "$dur" ]; then
+            dur_txt="$(( dur / 3600 )) h $(( (dur % 3600) / 60 )) min $(( dur % 60 )) s (${dur} s)"
+          else
+            dur_txt="no disponible"
+          fi
+          if [ -n "${OUTPUT_NAME:-}" ]; then
+            salida="\`${OUTPUT_NAME}\` · $(( OUTPUT_SIZE_BYTES / 1024 / 1024 )) MB (${OUTPUT_SIZE_BYTES} bytes) · SHA-256 \`${OUTPUT_SHA256}\`"
+          else
+            salida="no disponible"
+          fi
+          if [ -n "${TOOLCHAIN_ZIP_NAME:-}" ]; then
+            toolchain="\`${TOOLCHAIN_ZIP_NAME}\` · ${TOOLCHAIN_ZIP_SIZE_MB:-?} MB · SHA-256 \`${TOOLCHAIN_ZIP_SHA256:-?}\`"
+          else
+            toolchain="no descargado"
+          fi
+          flags="--all"
+          if [ "${NO_LTO:-}" = "true" ]; then flags="${flags}, --no-lto"; fi
+          if [ "${WITH_WIN_PATCHES:-}" = "true" ]; then flags="${flags}, --with-win-patches"; fi
+          if [ "${FAIL_ON_UNUSED_ARGS:-}" = "true" ]; then flags="${flags}, --fail-on-unused-args"; fi
+          targets="$(san "${TARGETS:-}")"
+          if [ -z "$targets" ]; then targets="mini_installer (por defecto)"; fi
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          runner_txt="\`$(san "${RUNNER_NAME:-runner}")\` (\`$(san "${RUNNER_OS:-?}")/$(san "${RUNNER_ARCH:-?}")\`, etiqueta \`ubicloud-standard-16\`)"
+          {
+            echo "## Build Windows cruzado (Ubicloud)"
+            echo ""
+            echo "| Dato | Valor |"
+            echo "|---|---|"
+            echo "| Runner | ${runner_txt} |"
+            echo "| Estado del build | ${estado} |"
+            echo "| Duración del build | ${dur_txt} |"
+            echo "| Toolchain | ${toolchain} |"
+            echo "| Flags | \`${flags}\` |"
+            echo "| Targets | \`${targets}\` |"
+            echo "| Resultado | ${salida} |"
+            echo "| Artefacto | \`kuruf-win-cross-${GITHUB_RUN_NUMBER}\` (caduca en 7 días) |"
+            echo "| Ejecución | [${GITHUB_RUN_ID}](${run_url}) |"
+            echo ""
+            if [ -n "$rc" ] && [ "$rc" != "0" ]; then
+              echo "> El build falló. Revisa el log del paso **Compilar Kürüf para Windows (cruzado)** y la sección «Riesgos y qué hacer si falla» de [\`docs/CROSS_WIN.md\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/CROSS_WIN.md)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

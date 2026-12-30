@@ -92,9 +92,12 @@ cd kuruf
 ```
 
 (Se puede ejecutar por fases: `--fetch`, `--apply`, `--build`. Opciones útiles:
-`--no-lto` para enlazar más rápido y con menos RAM; `--with-win-patches` para aplicar
-también los 25 parches específicos de Windows de ungoogled-chromium-windows
-—experimental en cruzado—; `--target chrome` u otros objetivos de ninja.)
+`--no-lto` para enlazar más rápido y con menos RAM (filtra `use_thin_lto = true`
+de la base antes de añadir `use_thin_lto = false`, sin asignación duplicada);
+por defecto `--apply` aplica la pila principal y el subconjunto seguro de parches
+de Windows (19/25); `--no-win-patches` omite todos los parches de Windows;
+`--with-win-patches` aplica los 25 parches de Windows —experimental en cruzado—;
+`--target chrome` u otros objetivos de ninja.)
 
 Qué hace el script:
 
@@ -104,15 +107,19 @@ Qué hace el script:
    `target_os = ['win']` a `.gclient` y ejecuta
    `gclient sync -D --with_branch_heads --with_tags` (hooks incluidos: descarga
    dependencias de Windows y el toolchain desde el zip).
-2. **`--apply`**: verifica los vendors (SHA-256 + series), ejecuta
-   `prune_binaries.py`, aplica la pila principal de ungoogled-chromium
-   (`159.0.8154.112-1`, 107 parches) con `patches.py` y la sustitución de dominios.
-   Con `--with-win-patches` aplica después los 25 parches de
-   `ungoogled-chromium-windows` (`159.0.8154.112-1.1`) vendorizados en
-   `chromium/upstream/ungoogled-chromium-windows/`.
+2. **`--apply`**: verifica los vendors (SHA-256 + series de ungoogled-chromium y
+   ungoogled-chromium-windows), ejecuta `prune_binaries.py`, aplica la pila
+   principal de ungoogled-chromium (`159.0.8154.112-1`, 107 parches) con
+   `patches.py`, aplica después los parches de `ungoogled-chromium-windows`
+   (`159.0.8154.112-1.1`) según el modo (por defecto el subconjunto seguro para
+   host Linux, 19/25; `--no-win-patches` ninguno; `--with-win-patches` los 25,
+   experimental) y termina con `domain_substitution.py apply`.
 3. **`--build`**: copia `chromium/args.gn` + `target_os = "win"` + `target_cpu = "x64"`
-   a `out/cross-win/args.gn`, ejecuta `gn gen out/cross-win` y
-   `autoninja -C out/cross-win mini_installer`.
+   a `out/cross-win/args.gn` (con `--no-lto`, sin duplicar `use_thin_lto`),
+   ejecuta `scripts/apply-branding.py --src <src>` (copia/genera
+   `chrome/app/theme/kuruf/` para los args `branding_path_*`), `gn gen
+   out/cross-win` y `autoninja -C out/cross-win mini_installer` (u objetivo de
+   `--target`).
 
 ### Paso D — Probar el resultado
 
@@ -129,23 +136,47 @@ Prueba que arranca, que carga páginas y que no hay procesos/llamadas de fondo
 | Pila | Vendor | ¿Se aplica por defecto? |
 |---|---|---|
 | ungoogled-chromium `159.0.8154.112-1` (107 parches: sin Safe Browsing, sin servicios Google, sin telemetría, `block-requests`, etc.) | `chromium/upstream/ungoogled-chromium/` | ✅ Sí |
-| ungoogled-chromium-windows `159.0.8154.112-1.1` (25 parches: RLZ, registro de eventos, machine-id, cifrado, fixes de compilación con Rust/GN/RC/TypeScript/clang…) | `chromium/upstream/ungoogled-chromium-windows/` | ⚠️ Solo con `--with-win-patches` (experimental) |
+| ungoogled-chromium-windows `159.0.8154.112-1.1` (25 parches: RLZ, registro de eventos, machine-id, cifrado, fixes de compilación con Rust/GN/RC/TypeScript/clang…) | `chromium/upstream/ungoogled-chromium-windows/` | ✅ Por defecto el subconjunto seguro para host Linux (19/25). `--no-win-patches`: ninguno. `--with-win-patches`: los 25 (experimental) |
 
-Por qué los parches de Windows son experimentales en cruzado: están pensados para el
-`build.py` nativo de ungoogled-chromium-windows, que descarga herramientas de **host
-Windows** (`downloads.ini`: LLVM 23.1.0 win64, Rust nightly win64, Node, Go, bison,
-gperf, ninja, git…). En un host Linux esas herramientas de host no corren; Chromium ya
-trae su propio flujo de herramientas para `target_os="win"` desde Linux (clang, Rust,
-etc. vía hooks/DEPS). Algunos parches de `--with-win-patches` (p. ej.
-`windows-fix-building-with-rust.patch`) asumen esas rutas de `downloads.ini` y pueden
-fallar o requerir ajustes en el host Linux.
+Por qué hay parches de Windows excluidos por defecto en cruzado: la serie de
+ungoogled-chromium-windows está pensada para su `build.py` nativo en Windows, que
+descarga herramientas de **host Windows** (`downloads.ini`: LLVM 23.1.0 win64, Rust
+nightly win64, Node, Go, bison, gperf, ninja, git…). En un host Linux esas herramientas
+no corren; Chromium ya trae su propio flujo de herramientas para `target_os="win"`
+desde Linux (clang, Rust, etc. vía hooks/DEPS). La lista explícita
+`EXCLUDED_HOST_WINDOWS_PATCHES` del script deja fuera 6 parches que dependen del host
+Windows o de `downloads.ini`:
 
-**Flujo nativo de referencia (en Windows)**: clonar
-`ungoogled-software/ungoogled-chromium-windows` en su tag `159.0.8154.112-1.1` y usar
-su `build.py` (que aplica los parches de main + los de Windows + `downloads.ini` y
-compila con sus herramientas Windows). Kürüf usa su propio `args.gn` (sin PGO de
-Google), por lo que no es idéntico a `flags.windows.gn` de ese repo (que usa
-`chrome_pgo_phase=2` con LLVM 23.1.0).
+- `windows-fix-building-gn.patch`: bootstrap de GN en host Windows (`gn.exe`, MSVC);
+  en Linux se usa el `gn` de depot_tools.
+- `windows-disable-rcpy.patch`: `tool_wrapper.py` invoca `rc.exe` de MSVC y lanza
+  `RuntimeError` si `sys.platform != "win32"`.
+- `windows-compile-mini-installer.patch`: `create_installer_archive.py` hace
+  `import winreg` (solo Windows) para localizar `7zFM.exe`.
+- `windows-fix-building-with-rust.patch`: asume el toolchain de `downloads.ini`
+  (`rust-toolchain`, LLVM en `third_party/llvm-build`, crates `windows-*`
+  re-vendorizados).
+- `windows-fix-python.patch`: cambia `.gn` `script_executable` a `python3` del PATH
+  (workaround de host Windows).
+- `windows-fix-typescript-lib-dom.patch`: parchea
+  `third_party/typescript/windows-amd64` (herramienta de host Windows).
+
+Los otros 19 parches (por ejemplo `windows-disable-rlz.patch`,
+`windows-disable-event-log.patch`, `windows-disable-machine-id.patch`,
+`windows-disable-encryption.patch`, `windows-fix-command-ids.patch`,
+`windows-fix-building-without-safebrowsing.patch`, `windows-disable-clang-version-check.patch`…)
+se aplican siempre por defecto, tras la pila principal y antes de la sustitución de
+dominios. `--no-win-patches` los salta todos; `--with-win-patches` aplica los 25
+(experimental: los 6 excluidos pueden fallar en host Linux). En el build nativo
+(`scripts/build-chromium.ps1`) se aplican los 25 por defecto (`-WithoutWinPatches`
+los omite).
+
+**Flujo nativo de Kürüf (en Windows)**: `scripts/build-chromium.ps1` aplica la pila
+principal + los 25 parches de Windows + `scripts/apply-branding.py` y compila con
+`chromium/args.gn` (sin PGO de Google), por lo que no es idéntico a
+`flags.windows.gn` de ungoogled-chromium-windows (que usa `chrome_pgo_phase=2` con
+LLVM 23.1.0). El `build.py` del repo `ungoogled-software/ungoogled-chromium-windows`
+(tag `159.0.8154.112-1.1`) queda como referencia.
 
 ## 5. Coste y máquinas recomendadas (Linux, para el build cruzado)
 
@@ -179,9 +210,12 @@ alternativa:
    - En builds cruzados, Chromium descarga las herramientas de host para Linux y las
      de target Windows vía hooks. Si un hook falló por red, repite
      `gclient sync` (los hooks son reanudables).
-4. **Fallos con `--with-win-patches`** (parches que esperan las herramientas de host
-   Windows de `downloads.ini`): usa el flujo por defecto (solo pila principal) o
-   aplica los parches a mano y adapta; es la parte más experimental.
+4. **Fallos con `--with-win-patches` o con algún parche seguro de Windows**:
+   `--with-win-patches` aplica también los 6 parches que esperan host Windows
+   (`downloads.ini`, `winreg`, `rc.exe`...) y es la parte más experimental; si falla,
+   usa el flujo por defecto (subconjunto seguro de 19) o `--no-win-patches` (solo
+   pila principal). Si falla un parche del subconjunto seguro, aplica los parches a
+   mano, adapta y repórtalo.
 5. **El `mini_installer.exe` no arranca en Windows.**
    - Prueba a ejecutarlo con la consola visible y revisa el log de instalación; copia
      también `chrome.exe` + `chrome.dll` + recursos para probar `chrome.exe`
@@ -199,10 +233,16 @@ alternativa:
 ## 7. Archivos relacionados
 
 - `scripts/package-win-toolchain.ps1` — empaqueta MSVC + SDK en un PC Windows.
-- `scripts/build-chromium-cross-win.sh` — build cruzado en Linux.
+- `scripts/build-chromium.ps1` — build nativo en Windows (VS 2026 + SDK
+  10.0.28000.0; aplica también los 25 parches de Windows por defecto y la marca con
+  `scripts/apply-branding.py`).
+- `scripts/build-chromium-cross-win.sh` — build cruzado en Linux (parches Windows
+  seguros por defecto; `--with-win-patches` / `--no-win-patches`).
+- `scripts/apply-branding.py` — copia/genera `chrome/app/theme/kuruf/` para la marca.
 - `chromium/upstream/ungoogled-chromium/` — pila principal (107 parches + utils).
 - `chromium/upstream/ungoogled-chromium-windows/` — 25 parches de Windows + licencia
   BSD-3-Clause (`VENDORING.md`, `SHA256SUMS`).
-- `chromium/args.gn` — args GN de Kürüf (46 flags verificados para Chromium 159).
+- `chromium/args.gn` — args GN de Kürüf (49 flags verificados para Chromium 159,
+  incluidos los 3 `branding_path_*`).
 - `docs/win_cross.md` oficial: https://chromium.googlesource.com/chromium/src/+/main/docs/win_cross.md
 - `build/vs_toolchain.py` (tag 159.0.8154.112): https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/build/vs_toolchain.py

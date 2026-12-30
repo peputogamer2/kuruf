@@ -16,9 +16,10 @@ escudo nativo en Rust compatible con la sintaxis y las listas de uBlock Origin.
 - **Privacidad por defecto**: GPC (`Sec-GPC: 1`), parámetros de rastreo fuera,
   Referer recortado, client hints minimizados, hardening JS, rastreadores bloqueados
   desde el primer arranque.
-- **Más ligero que Chromium original**: sin Widevine, NaCl, remoting, crashpad,
+- **Más ligero que Chromium original**: sin NaCl, remoting, crashpad,
   símbolos, PGO de Google, idiomas de más, componentes innecesarios; UI en Rust
-  (egui) en lugar de capas web pesadas.
+  (egui) en lugar de capas web pesadas. Se conservan DRM (Widevine), WebGL por
+  software, extensiones, PDF, impresión y códecs H.264/AAC/MP4.
 - **Extensiones**: el subsistema completo de extensiones de Chromium sigue activo.
   El escudo de Kürüf no es una extensión: vive dentro del navegador.
 
@@ -203,6 +204,7 @@ kuruf/
 - [`docs/CHROMIUM_FORK.md`](docs/CHROMIUM_FORK.md) — el fork: qué se quita, cómo se compila.
 - [`docs/CLOUD_BUILD.md`](docs/CLOUD_BUILD.md) — dónde y por cuánto compilar (Linux y Windows).
 - [`docs/CROSS_WIN.md`](docs/CROSS_WIN.md) — compilar el `.exe` de Windows desde una VM Linux (cruzado).
+- [`docs/UBICLOUD.md`](docs/UBICLOUD.md) — compilar Windows desde GitHub Actions con los runners de Ubicloud (crédito gratuito mensual).
 - [`docs/PRIVACY.md`](docs/PRIVACY.md) — privacidad y datos locales.
 - [`docs/GECKO.md`](docs/GECKO.md) — alternativa opcional LibreWolf/Gecko.
 - [`docs/ANDROID.md`](docs/ANDROID.md) — plan de Kürüf Android (todo Rust).

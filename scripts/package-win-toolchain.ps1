@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
 <#
 .SYNOPSIS
   Empaqueta el toolchain de Windows (MSVC + Windows SDK) para compilar Chromium
@@ -186,6 +186,20 @@ if ($DepotTools) {
 $pfi = Join-Path $depotDir "win_toolchain\package_from_installed.py"
 if (-not (Test-Path $pfi)) { Fail "No existe $pfi. Revisa -DepotTools." }
 Write-Ok "depot_tools: $depotDir"
+
+# vswhere no lista "Visual Studio Build Tools" salvo con '-products *'. El
+# script oficial llama a 'vswhere.exe -prerelease' y falla si solo hay Build
+# Tools; añadimos '-products *' a esa línea (idempotente) en nuestra copia.
+$pfiText = [IO.File]::ReadAllText($pfi, [Text.Encoding]::UTF8)
+if ($pfiText -notmatch 'vswhere\.exe -prerelease -products \*') {
+    $patched = $pfiText.Replace('r"\vswhere.exe -prerelease"', 'r"\vswhere.exe -prerelease -products *"')
+    if ($patched -eq $pfiText) {
+        Write-Warn "No se pudo parchear vswhere en package_from_installed.py (¿cambió el script oficial?)"
+    } else {
+        [IO.File]::WriteAllText($pfi, $patched, (New-Object Text.UTF8Encoding($false)))
+        Write-Ok "parcheado vswhere (-products *) en package_from_installed.py para detectar Build Tools"
+    }
+}
 
 # ---------------------------------------------------------------------------
 # 5. Empaquetar

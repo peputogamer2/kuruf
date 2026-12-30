@@ -1,0 +1,53 @@
+// Copyright 2026 The Kuruf Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+//
+// Kuruf refresh vector icon, placeholder for the file that
+// components/vector_icons/BUILD.gn expects at
+// "${branding_path_component}/product_refresh.icon". It reuses the shield+K
+// design (no refresh arrow yet); only the file existence and valid icon
+// commands are required for the build.
+
+CANVAS_DIMENSIONS, 24,
+FILL_RULE_NONZERO,
+// Shield (teal)
+PATH_COLOR_ARGB, 0xFF, 0x2D, 0xD4, 0xBF,
+MOVE_TO, 12, 1.5,
+LINE_TO, 21, 4.8,
+LINE_TO, 21, 11.5,
+LINE_TO, 12, 22.5,
+LINE_TO, 3, 11.5,
+LINE_TO, 3, 4.8,
+CLOSE,
+NEW_PATH,
+FILL_RULE_NONZERO,
+// Inner shield (dark)
+PATH_COLOR_ARGB, 0xFF, 0x0B, 0x12, 0x20,
+MOVE_TO, 12, 4.2,
+LINE_TO, 18.6, 6.5,
+LINE_TO, 18.6, 11.1,
+LINE_TO, 12, 19.2,
+LINE_TO, 5.4, 11.1,
+LINE_TO, 5.4, 6.5,
+CLOSE,
+NEW_PATH,
+FILL_RULE_NONZERO,
+// K glyph (amber)
+PATH_COLOR_ARGB, 0xFF, 0xF5, 0x9E, 0x0B,
+MOVE_TO, 9.4, 6.6,
+LINE_TO, 11.2, 6.6,
+LINE_TO, 11.2, 17.2,
+LINE_TO, 9.4, 17.2,
+CLOSE,
+MOVE_TO, 11.2, 11.6,
+LINE_TO, 14.6, 6.6,
+LINE_TO, 16.8, 6.6,
+LINE_TO, 13.3, 11.2,
+LINE_TO, 11.2, 11.2,
+CLOSE,
+MOVE_TO, 11.2, 12.0,
+LINE_TO, 13.0, 12.0,
+LINE_TO, 16.8, 17.2,
+LINE_TO, 14.7, 17.2,
+LINE_TO, 11.2, 12.6,
+CLOSE

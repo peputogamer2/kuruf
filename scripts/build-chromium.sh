@@ -12,10 +12,12 @@
 #   2. --apply : verifica el vendor (SHA-256 + series), ejecuta
 #                utils/prune_binaries.py, utils/patches.py apply y
 #                utils/domain_substitution.py apply sobre el arbol.
-#   3. --build : copia chromium/args.gn + chromium/args.linux.gn a
-#                <src>/out/kuruf/args.gn, prepara el overlay de marca en
-#                <workdir>/kuruf-overlay, ejecuta `gn gen out/kuruf` y
-#                `autoninja -C out/kuruf <targets>`.
+#   3. --build : aplica la marca de Kuruf al arbol con
+#                scripts/apply-branding.py --src <src> (copia/genera
+#                chrome/app/theme/kuruf/), copia chromium/args.gn +
+#                chromium/args.linux.gn a <src>/out/kuruf/args.gn, prepara el
+#                overlay de marca en <workdir>/kuruf-overlay, ejecuta
+#                `gn gen out/kuruf` y `autoninja -C out/kuruf <targets>`.
 #
 # NO se ha ejecutado de principio a fin en el entorno de desarrollo de Kuruf
 # (no hay arbol de Chromium ni ~100 GB libres para un build real). La sintaxis
@@ -44,6 +46,7 @@ ARGS_GN_SRC="${REPO_ROOT}/chromium/args.gn"
 ARGS_LINUX_GN_SRC="${REPO_ROOT}/chromium/args.linux.gn"
 OVERLAY_SRC="${REPO_ROOT}/chromium/overlay"
 CHECK_VENDOR="${REPO_ROOT}/scripts/check-chromium-vendor.py"
+APPLY_BRANDING="${REPO_ROOT}/scripts/apply-branding.py"
 
 WORK_DIR="${HOME}/kuruf-chromium-build"
 DO_FETCH=0
@@ -71,7 +74,7 @@ run() {
 }
 
 usage() {
-    sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # ---------------------------------------------------------------------------
@@ -334,6 +337,16 @@ build_step() {
     cp "${ARGS_GN_SRC}" "${stage}/args.gn"
     cp "${out_dir}/args.gn" "${stage}/args.gn.linux-final"
     ok "overlay de marca copiado a ${stage}"
+
+    # Marca de Kuruf en el arbol: args.gn usa branding_path_component/product/
+    # file, que esperan chrome/app/theme/kuruf/ (BRANDING + recursos). Se aplica
+    # tras los parches/sustitucion de dominios (--apply) y antes de `gn gen`.
+    [ -f "${APPLY_BRANDING}" ] || die "falta ${APPLY_BRANDING}; es necesario para aplicar la marca antes de gn gen"
+    local branding_py
+    branding_py="$(find_python || true)"
+    [ -n "${branding_py}" ] || die "se requiere Python 3.8+ para ejecutar scripts/apply-branding.py"
+    info "aplicando marca de Kuruf en el arbol (apply-branding.py --src ${src})"
+    run "${branding_py}" "${APPLY_BRANDING}" --src "${src}"
 
     local gen_args=(gen out/kuruf)
     if [ "${FAIL_ON_UNUSED_ARGS}" -eq 1 ]; then

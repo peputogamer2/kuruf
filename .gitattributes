@@ -1,0 +1,10 @@
+# Finales de linea: LF en el indice y en el arbol de trabajo en todas las
+# plataformas. Sin esto, un checkout en Windows con core.autocrlf=true
+# convierte a CRLF los assets embebidos con include_str! (p. ej.
+# crates/kuruf-lists/assets/kuruf-internal.txt) y rompe los tests que exigen
+# LF; tambien mantiene los scripts .sh libres de CRLF.
+* text=auto eol=lf
+
+# Binarios: sin conversion de finales de linea ni diff textual.
+*.png binary
+*.ico binary

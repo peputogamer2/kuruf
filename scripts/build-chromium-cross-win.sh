@@ -14,9 +14,16 @@
 #
 # Además aplica la pila de ungoogled-chromium (vendorizada en
 # chromium/upstream/ungoogled-chromium) con las utilidades oficiales
-# (prune_binaries.py, patches.py, domain_substitution.py). Opcionalmente
-# (--with-win-patches, experimental) aplica también los parches específicos de
-# Windows de ungoogled-chromium-windows (chromium/upstream/ungoogled-chromium-windows).
+# (prune_binaries.py, patches.py, domain_substitution.py) y, por defecto, el
+# subconjunto SEGURO para host Linux de los parches de Windows de
+# ungoogled-chromium-windows (chromium/upstream/ungoogled-chromium-windows):
+# todos menos los que dependen de un host Windows o del toolchain de
+# downloads.ini (ver EXCLUDED_HOST_WINDOWS_PATCHES en el script).
+#   --no-win-patches   : no aplica ningún parche de Windows
+#   --with-win-patches : aplica los 25 parches de Windows (EXPERIMENTAL: los
+#                        excluidos por defecto pueden fallar en host Linux)
+# Antes de `gn gen` aplica la marca de Kuruf con scripts/apply-branding.py
+# (copia/genera chrome/app/theme/kuruf/ para los args branding_path_*).
 #
 # Requisitos en la máquina Linux (x86_64, Ubuntu 24.04 recomendado):
 #   - 16+ vCPU, 64 GB RAM recomendado (8 vCPU / 32 GB es el mínimo práctico),
@@ -28,7 +35,7 @@
 # Uso:
 #   scripts/build-chromium-cross-win.sh [--work-dir DIR] [--toolchain-dir DIR]
 #       (--fetch | --apply | --build | --all) [--toolchain-hash HASH]
-#       [--with-win-patches] [--target TARGET] [--no-lto]
+#       [--no-win-patches | --with-win-patches] [--target TARGET] [--no-lto]
 #       [--fail-on-unused-args] [--check]
 #
 # Ejemplos:
@@ -55,6 +62,27 @@ VENDOR_DIR="${REPO_ROOT}/chromium/upstream/ungoogled-chromium"
 WIN_VENDOR_DIR="${REPO_ROOT}/chromium/upstream/ungoogled-chromium-windows"
 ARGS_GN_SRC="${REPO_ROOT}/chromium/args.gn"
 CHECK_VENDOR="${REPO_ROOT}/scripts/check-chromium-vendor.py"
+APPLY_BRANDING="${REPO_ROOT}/scripts/apply-branding.py"
+
+# ---------------------------------------------------------------------------
+# Parches de ungoogled-chromium-windows: seleccion para host Linux
+# ---------------------------------------------------------------------------
+# Lista EXPLICITA de parches de la serie del vendor Windows que NO se aplican
+# por defecto en el build cruzado Linux -> Windows: dependen de un host Windows
+# (herramientas de host, winreg/rc.exe/gn.exe, rutas windows-*) o del toolchain
+# de downloads.ini, y no funcionan (o no aplican) con host Linux.
+# El resto (privacidad/des-Googlificacion y fixes independientes del host) SI se
+# aplican por defecto con --apply.
+#   --no-win-patches   : no aplica ninguno de los 25
+#   --with-win-patches : aplica los 25 de patches/series (EXPERIMENTAL)
+declare -A EXCLUDED_HOST_WINDOWS_PATCHES=(
+    ["ungoogled-chromium/windows/windows-fix-building-gn.patch"]="bootstrap de GN para host Windows (gn.exe/MSVC); en Linux se usa el gn de depot_tools"
+    ["ungoogled-chromium/windows/windows-disable-rcpy.patch"]="tool_wrapper.py invoca rc.exe de MSVC y lanza RuntimeError si sys.platform != win32"
+    ["ungoogled-chromium/windows/windows-compile-mini-installer.patch"]="create_installer_archive.py hace 'import winreg' (solo Windows) para localizar 7zFM.exe"
+    ["ungoogled-chromium/windows/windows-fix-building-with-rust.patch"]="asume el toolchain de downloads.ini (rust-toolchain, LLVM en third_party/llvm-build, crates windows-* re-vendorizados)"
+    ["ungoogled-chromium/windows/windows-fix-python.patch"]="cambia .gn script_executable a python3 del PATH (workaround de host Windows)"
+    ["ungoogled-chromium/windows/windows-fix-typescript-lib-dom.patch"]="parchea third_party/typescript/windows-amd64 (herramienta de host Windows; en Linux no se usa esa ruta)"
+)
 
 WORK_DIR="${HOME}/kuruf-cross-win"
 TOOLCHAIN_DIR=""
@@ -64,7 +92,7 @@ DO_FETCH=0
 DO_APPLY=0
 DO_BUILD=0
 DO_CHECK=0
-WITH_WIN_PATCHES=0
+WIN_PATCHES_MODE="safe" # safe (por defecto) | all (--with-win-patches) | none (--no-win-patches)
 NO_LTO=0
 FAIL_ON_UNUSED_ARGS=0
 TARGETS=()
@@ -293,6 +321,58 @@ print(f"OK: vendor Windows {count} archivos verificados, {len(patches)} parches 
 PY
 }
 
+# Aplica los parches de ungoogled-chromium-windows según WIN_PATCHES_MODE:
+#   safe -> todos los de patches/series menos EXCLUDED_HOST_WINDOWS_PATCHES
+#   all  -> los 25 de patches/series (--with-win-patches, experimental)
+#   none -> ninguno (--no-win-patches)
+# patches.py apply solo entiende un directorio completo con su series, así que
+# se construye un subconjunto temporal (copia de los .patch seleccionados).
+apply_win_patches() {
+    local py="$1" src="$2"
+    local series="${WIN_VENDOR_DIR}/patches/series"
+    local subset_dir entry count=0 total=0 skipped=0
+    [ -f "$series" ] || die "falta ${series}"
+
+    subset_dir="$(mktemp -d "${TMPDIR:-/tmp}/kuruf-win-patches.XXXXXX")" || die "no se pudo crear el directorio temporal para los parches Windows"
+    : > "${subset_dir}/series"
+    while IFS= read -r entry || [ -n "$entry" ]; do
+        entry="${entry%%#*}"
+        entry="$(printf '%s' "$entry" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+        [ -n "$entry" ] || continue
+        total=$((total + 1))
+        [ -f "${WIN_VENDOR_DIR}/patches/${entry}" ] || { rm -rf "$subset_dir"; die "parche de series ausente en vendor Windows: ${entry}"; }
+        if [ "$WIN_PATCHES_MODE" = "safe" ] && [ -n "${EXCLUDED_HOST_WINDOWS_PATCHES[$entry]+set}" ]; then
+            skipped=$((skipped + 1))
+            continue
+        fi
+        mkdir -p "${subset_dir}/$(dirname "$entry")"
+        cp "${WIN_VENDOR_DIR}/patches/${entry}" "${subset_dir}/${entry}"
+        printf '%s\n' "$entry" >> "${subset_dir}/series"
+        count=$((count + 1))
+    done < "$series"
+
+    if [ "$count" -eq 0 ]; then
+        rm -rf "$subset_dir"
+        die "la selección de parches Windows quedó vacía (vendor Windows sin parches o series inesperada)"
+    fi
+
+    case "$WIN_PATCHES_MODE" in
+        safe)
+            info "parches Windows (${WIN_UPSTREAM_TAG}): ${count}/${total} seleccionados (subconjunto seguro para host Linux; ${skipped} excluidos por depender de host Windows, ver EXCLUDED_HOST_WINDOWS_PATCHES)"
+            ;;
+        all)
+            warn "aplicando TODOS los parches de Windows (${WIN_UPSTREAM_TAG}: ${count}): modo experimental; los excluidos por defecto pueden fallar en host Linux"
+            ;;
+    esac
+    info "patches.py apply (${WIN_UPSTREAM_TAG}: parches Windows seleccionados, tras la pila principal)"
+    if ! run "$py" "${VENDOR_DIR}/utils/patches.py" apply "$src" "$subset_dir"; then
+        rm -rf "$subset_dir"
+        die "falló patches.py apply sobre los parches Windows (modo ${WIN_PATCHES_MODE}); revisa el error anterior"
+    fi
+    rm -rf "$subset_dir"
+    ok "parches Windows aplicados: ${count}/${total} (modo ${WIN_PATCHES_MODE})"
+}
+
 apply_step() {
     step "2/3 Podar binarios, aplicar parches ungoogled y sustituir dominios"
     local src="${WORK_DIR}/chromium/src"
@@ -329,10 +409,10 @@ apply_step() {
     info "patches.py apply (${UPSTREAM_TAG}: pila principal de ungoogled-chromium)"
     run "$py" "${utils_dir}/patches.py" apply "$src" "${VENDOR_DIR}/patches"
 
-    if [ "$WITH_WIN_PATCHES" -eq 1 ]; then
-        warn "aplicando parches específicos de Windows de ungoogled-chromium-windows ${WIN_UPSTREAM_TAG} (EXPERIMENTAL en build cruzado)"
-        info "patches.py apply (${WIN_UPSTREAM_TAG}: 25 parches de Windows, tras la pila principal)"
-        run "$py" "${utils_dir}/patches.py" apply "$src" "${WIN_VENDOR_DIR}/patches"
+    if [ "$WIN_PATCHES_MODE" = "none" ]; then
+        info "parches de ungoogled-chromium-windows omitidos (--no-win-patches)"
+    else
+        apply_win_patches "$py" "$src"
     fi
 
     info "domain_substitution.py apply"
@@ -344,7 +424,7 @@ apply_step() {
 
     {
         printf 'ungoogled-chromium %s + kuruf cross-win %s\n' "$UPSTREAM_TAG" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-        [ "$WITH_WIN_PATCHES" -eq 1 ] && printf 'ungoogled-chromium-windows %s (--with-win-patches)\n' "$WIN_UPSTREAM_TAG"
+        printf 'ungoogled-chromium-windows %s: win-patches=%s\n' "$WIN_UPSTREAM_TAG" "$WIN_PATCHES_MODE"
     } > "$marker"
     ok "parches y sustitución de dominios aplicados"
 }
@@ -370,8 +450,14 @@ build_step() {
     local out_dir="${src}/out/cross-win"
     mkdir -p "$out_dir"
     # args.gn = base de Kürüf (chromium/args.gn) + overrides de compilación cruzada.
+    # Con --no-lto se filtra `use_thin_lto = true` de la base antes de añadir
+    # `use_thin_lto = false`: GN rechaza asignaciones duplicadas en args.gn.
     {
-        cat "$ARGS_GN_SRC"
+        if [ "$NO_LTO" -eq 1 ]; then
+            grep -v '^[[:space:]]*use_thin_lto[[:space:]]*=' "$ARGS_GN_SRC" || true
+        else
+            cat "$ARGS_GN_SRC"
+        fi
         printf '\n# --- Kürüf: overrides de compilación cruzada Linux -> Windows x64 ---\n'
         printf 'target_os = "win"\n'
         printf 'target_cpu = "x64"\n'
@@ -381,6 +467,16 @@ build_step() {
         fi
     } > "${out_dir}/args.gn"
     ok "args.gn generado en ${out_dir}/args.gn (args.gn + target_os=\"win\" + target_cpu=\"x64\"$([ "$NO_LTO" -eq 1 ] && printf ' + use_thin_lto=false'))"
+
+    # Marca de Kuruf en el arbol: args.gn usa branding_path_component/product/
+    # file, que esperan chrome/app/theme/kuruf/ (BRANDING + recursos). Se aplica
+    # tras --apply (parches + dominios) y antes de `gn gen`.
+    local branding_py
+    branding_py="$(find_python || true)"
+    [ -n "$branding_py" ] || die "se requiere Python 3.8+ para ejecutar scripts/apply-branding.py"
+    [ -f "$APPLY_BRANDING" ] || die "falta ${APPLY_BRANDING}; es necesario para aplicar la marca antes de gn gen"
+    info "aplicando marca de Kuruf en el árbol (apply-branding.py --src ${src})"
+    run "$branding_py" "$APPLY_BRANDING" --src "$src"
 
     local gen_args=(gen out/cross-win)
     if [ "$FAIL_ON_UNUSED_ARGS" -eq 1 ]; then
@@ -398,8 +494,24 @@ build_step() {
     ( cd "$src" && run "$ninja_cmd" -C out/cross-win "${TARGETS[@]}" )
 
     ok "build cruzado completado"
-    info "resultado esperado: ${out_dir}/mini_installer.exe  (cópialo a un Windows y ejecútalo para instalar Kürüf)"
-    info "otros binarios: ${out_dir}/chrome.exe (y chrome.dll, etc. — para probar necesitas el paquete completo, usa mini_installer)"
+    local t
+    for t in "${TARGETS[@]}"; do
+        case "$t" in
+            mini_installer)
+                info "resultado de ${t}: ${out_dir}/mini_installer.exe (cópialo a un Windows y ejecútalo para instalar Kürüf)"
+                info "otros binarios del paquete: ${out_dir}/chrome.exe y ${out_dir}/chrome.dll (para probar suelto necesitas el paquete completo; usa mini_installer)"
+                ;;
+            chrome)
+                info "resultado de ${t}: ${out_dir}/chrome.exe (necesita chrome.dll y los recursos de ${out_dir} para arrancar; para distribuir usa mini_installer)"
+                ;;
+            chrome_dll)
+                info "resultado de ${t}: ${out_dir}/chrome.dll"
+                ;;
+            *)
+                info "resultado de ${t}: artefacto en ${out_dir}/ (consulta la ruta que imprimió ninja para ${t})"
+                ;;
+        esac
+    done
     info "Recuerda: Crashpad no reporta crashes en builds cruzados (limitación oficial de docs/win_cross.md) y NaCl queda deshabilitado."
     info "Prueba el .exe en un Windows (o Wine) antes de publicarlo."
 }
@@ -421,7 +533,16 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || die "--toolchain-hash requiere un valor"
             TOOLCHAIN_HASH="$2"; shift 2 ;;
         --toolchain-hash=*) TOOLCHAIN_HASH="${1#*=}"; shift ;;
-        --with-win-patches) WITH_WIN_PATCHES=1; shift ;;
+        --with-win-patches)
+            if [ "$WIN_PATCHES_MODE" = "none" ]; then
+                die "--with-win-patches y --no-win-patches son excluyentes"
+            fi
+            WIN_PATCHES_MODE="all"; shift ;;
+        --no-win-patches)
+            if [ "$WIN_PATCHES_MODE" = "all" ]; then
+                die "--with-win-patches y --no-win-patches son excluyentes"
+            fi
+            WIN_PATCHES_MODE="none"; shift ;;
         --no-lto) NO_LTO=1; shift ;;
         --fetch) DO_FETCH=1; shift ;;
         --apply) DO_APPLY=1; shift ;;

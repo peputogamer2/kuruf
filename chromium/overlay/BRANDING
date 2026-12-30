@@ -1,22 +1,35 @@
-# Kuruf - plantilla de marca (formato BRANDING de Chromium)
+# Kuruf - BRANDING de Chromium 159 (plantilla documentada; 100% ASCII)
 # -----------------------------------------------------------------------------
-# NO esta conectada al build todavia: Chromium 159 lee su marca de
-# //chrome/app/theme/<branding_path_component>/BRANDING (ver
-# build/config/chrome_build.gni:94-111). Para usarla en una fase posterior hay
-# que:
-#   1. Copiar este archivo y los iconos a chrome/app/theme/kuruf/ dentro del
-#      arbol de fuentes (via overlay del orquestador o parche propio verificado).
-#   2. Poner en args.gn: branding_path_component = "kuruf",
-#      branding_path_product = "kuruf" y
-#      branding_file_path = "//chrome/app/theme/kuruf/BRANDING".
-#      (Los tres son declare_args reales verificados en chrome_build.gni:94-111.)
-#   3. Sustituir TODOS los recursos que Chromium espera en esa carpeta
-#      (product_logo_*.png, chromium_*.ico/icns, etc.) y compilar para
-#      comprobar que no falta ninguno. Eso NO se ha hecho ni verificado aqui.
-# Se usa "Kuruf" sin diacritico a proposito: los archivos BRANDING alimentan
-# recursos RC/plist/strings con convenciones ASCII (PowerShell 5.1 y RC
-# esperan ASCII); el nombre visible "Kuruf" con dieresis se aplica en .desktop,
-# UI y documentos. Por eso este archivo es 100% ASCII.
+# Estado: la marca Kuruf YA se aplica al build de Chromium 159.0.8154.112 con
+# el mecanismo oficial de branding de Chromium (sin parches C++):
+#   - args GN que el orquestador anade a chromium/args.gn:
+#       branding_path_component = "kuruf"
+#       branding_path_product = "kuruf"
+#       branding_file_path = "//chrome/app/theme/kuruf/BRANDING"
+#   - scripts/apply-branding.py --src <src> copia el arbol de marca
+#     chromium/overlay/theme/ sobre <src>, genera las cadenas
+#     (chrome/app/kuruf_strings.grd, components/components_kuruf_strings.grd
+#     y sus .xtb), registra ambos .grd en tools/gritsettings/resource_ids.spec
+#     y parchea de forma idempotente las rutas fijas a "chromium" (iconos de
+#     chrome.exe/chrome.dll, logos de Web Store/version UI y alias de marca
+#     kuruf -> chromium del instalador Windows) antes de `gn gen`.
+#   - Comprobacion sin escribir: scripts/apply-branding.py --src <src> --check
+# Honestidad: NO se ha compilado todavia (no hay Visual Studio, depot_tools ni
+# arbol completo en el entorno de desarrollo). Ver README.md.
+#
+# OJO: este archivo raiz es la plantilla documentada (verify-fork.py comprueba
+# aqui las claves y que sea ASCII). La copia que se copia al arbol de Chromium
+# es chromium/overlay/theme/chrome/app/theme/kuruf/BRANDING: mismas claves pero
+# SIN comentarios ni lineas vacias, porque
+# chrome/installer/linux/common/installer.py:491-494 (parse_simple) hace
+# dict(line.strip().split("=") ...) sobre todas las lineas y rompe con '#' o
+# con lineas en blanco.
+#
+# Se usa "Kuruf" sin dieresis a proposito: BRANDING alimenta recursos RC/plist
+# y nombres de instalador con convenciones ASCII (PowerShell 5.1 y RC esperan
+# ASCII). El nombre visible con dieresis (K + U+00FC + r + U+00FC + f, en
+# UTF-8) se usa en las cadenas .grd/.xtb, en kuruf.desktop y en la
+# documentacion.
 # -----------------------------------------------------------------------------
 COMPANY_FULLNAME=Kuruf
 COMPANY_SHORTNAME=Kuruf
