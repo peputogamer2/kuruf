@@ -154,10 +154,13 @@ El build de la sección 1 produce un **paquete Linux**. La versión Windows se c
 para escritorio con C++» + **Windows 11 SDK**), con `scripts/build-chromium.ps1`
 (ver `docs/CHROMIUM_FORK.md`). El PC de desarrollo actual no llega (~8 GB de RAM).
 
-> **Compilación cruzada Linux→Windows**: Chromium tiene soporte experimental
-> (`target_os = "win"`, clang-cl) pero para desarrolladores externos exige empaquetar
-> antes el SDK/MSVC de Windows desde una máquina Windows (o montajes comunitarios con
-> Wine); no forma parte de los scripts de Kürüf. En la práctica, usa una VM Windows.
+> **Compilación cruzada Linux→Windows**: es un flujo **oficial documentado** de
+> Chromium (`docs/win_cross.md`, builder de CI `linux-win-cross-rel`), con limitaciones
+> conocidas (Crashpad sin reportes y NaCl deshabilitado). Para desarrolladores externos
+> solo exige empaquetar una vez el SDK/MSVC en un PC Windows. Kürüf lo automatiza con
+> `scripts/package-win-toolchain.ps1` + `scripts/build-chromium-cross-win.sh`; guía
+> completa en [`CROSS_WIN.md`](CROSS_WIN.md). Permite compilar el `.exe` en una VM Linux
+> barata (Hetzner CCX53 ~2 €, DigitalOcean 16/64, GCP $300, etc.).
 
 ### Opciones de VM Windows (precios del 30-dic-2026, orientativos)
 

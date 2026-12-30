@@ -158,9 +158,12 @@ muestra la configuración efectiva. Secciones: `[general]`, `[privacy]`, `[filte
   - **Kamatera** Tipo A 16/64 + Windows: ~$0,42/h → ~$2,6–3,2 el build.
   - **Cloudzy** 16/64 con su promo del 50% (licencia trial de 180 días).
   - **AWS Lightsail Windows** 16/64 (~$0,79/h) sin cupos de EC2.
-  - La compilación cruzada Linux→Windows de Chromium existe de forma experimental
-    (requiere empaquetar el SDK de Windows desde una máquina Windows); no forma parte
-    de los scripts de Kürüf.
+- **Compilación cruzada Linux → Windows** (flujo oficial `docs/win_cross.md` de
+  Chromium, con `scripts/package-win-toolchain.ps1` + `scripts/build-chromium-cross-win.sh`):
+  empaqueta una vez MSVC + SDK (VS 2026 + Windows SDK 10.0.28000.x) en un PC Windows y
+  compila el `mini_installer.exe` en una VM Linux barata (Hetzner CCX53 ~2 €,
+  DigitalOcean 16/64, GCP $300…). Limitaciones oficiales: Crashpad sin reportes y NaCl
+  deshabilitado. Guía y riesgos en [`docs/CROSS_WIN.md`](docs/CROSS_WIN.md).
 - Verificación offline de la capa del fork (se ejecuta aquí y pasa):
   `python scripts/verify-fork.py`.
 
@@ -199,6 +202,7 @@ kuruf/
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitectura y flujo de peticiones.
 - [`docs/CHROMIUM_FORK.md`](docs/CHROMIUM_FORK.md) — el fork: qué se quita, cómo se compila.
 - [`docs/CLOUD_BUILD.md`](docs/CLOUD_BUILD.md) — dónde y por cuánto compilar (Linux y Windows).
+- [`docs/CROSS_WIN.md`](docs/CROSS_WIN.md) — compilar el `.exe` de Windows desde una VM Linux (cruzado).
 - [`docs/PRIVACY.md`](docs/PRIVACY.md) — privacidad y datos locales.
 - [`docs/GECKO.md`](docs/GECKO.md) — alternativa opcional LibreWolf/Gecko.
 - [`docs/ANDROID.md`](docs/ANDROID.md) — plan de Kürüf Android (todo Rust).
