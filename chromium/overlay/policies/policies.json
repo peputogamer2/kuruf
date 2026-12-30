@@ -1,0 +1,40 @@
+{
+  "policies": {
+    "ProxySettings": {
+      "ProxyMode": "fixed_servers",
+      "ProxyServer": "http://127.0.0.1:8787",
+      "ProxyBypassList": "localhost,127.0.0.1,[::1],<local>"
+    },
+    "ExtensionInstallForcelist": [
+      "abcdefghijklmnopabcdefghijklmnop;https://updates.kuruf.example/companion/update.xml"
+    ],
+    "ExtensionSettings": {
+      "abcdefghijklmnopabcdefghijklmnop": {
+        "installation_mode": "force_installed",
+        "update_url": "https://updates.kuruf.example/companion/update.xml",
+        "toolbar_pin": "force_pinned"
+      },
+      "*": {
+        "installation_mode": "allowed"
+      }
+    },
+    "MetricsReportingEnabled": false,
+    "SafeBrowsingProtectionLevel": 0,
+    "SafeBrowsingEnabled": false,
+    "BackgroundModeEnabled": false,
+    "SyncDisabled": true,
+    "BrowserSignin": 0,
+    "SearchSuggestEnabled": false,
+    "UrlKeyedAnonymizedDataCollectionEnabled": false,
+    "NetworkPredictionOptions": 2,
+    "WebRtcIPHandling": "disable_non_proxied_udp",
+    "ChromeVariations": 2,
+    "BuiltInDnsClientEnabled": false,
+    "DnsOverHttpsMode": "off",
+    "UserFeedbackAllowed": false,
+    "PromotionalTabsEnabled": false,
+    "PasswordManagerEnabled": false,
+    "AutofillAddressEnabled": false,
+    "AutofillCreditCardEnabled": false
+  }
+}

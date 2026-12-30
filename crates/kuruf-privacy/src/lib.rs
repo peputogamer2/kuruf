@@ -825,3 +825,117 @@ fn hint_is_stripped(lower_name: &str, mode: ClientHintsMode) -> bool {
         ClientHintsMode::Disable => lower_name.starts_with("sec-ch-ua"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fallback_site_takes_last_two_labels() {
+        assert_eq!(fallback_site("localhost"), "localhost");
+        assert_eq!(fallback_site("a.localhost"), "a.localhost");
+        assert_eq!(fallback_site("x.y.z.localhost"), "z.localhost");
+        assert_eq!(fallback_site("example.invalid"), "example.invalid");
+        assert_eq!(fallback_site("a.b.example.invalid"), "example.invalid");
+    }
+
+    #[test]
+    fn site_key_uses_psl_and_fallback() {
+        let url = |s: &str| Url::parse(s).expect("url de prueba válida");
+        assert_eq!(
+            site_key(&url("https://a.b.example.co.uk/x")).as_deref(),
+            Some("example.co.uk")
+        );
+        assert_eq!(
+            site_key(&url("https://example.com/x")).as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(
+            site_key(&url("http://localhost:3000/x")).as_deref(),
+            Some("localhost")
+        );
+        assert_eq!(
+            site_key(&url("http://127.0.0.1:3000/x")).as_deref(),
+            Some("127.0.0.1")
+        );
+        assert_eq!(
+            site_key(&url("http://[::1]:3000/x")).as_deref(),
+            Some("::1")
+        );
+    }
+
+    #[test]
+    fn origin_string_has_trailing_slash_and_handles_default_ports() {
+        let url = |s: &str| Url::parse(s).expect("url de prueba válida");
+        assert_eq!(
+            origin_string(&url("https://example.com:443/a/b")).as_deref(),
+            Some("https://example.com/")
+        );
+        assert_eq!(
+            origin_string(&url("http://example.com:8080/a")).as_deref(),
+            Some("http://example.com:8080/")
+        );
+        assert_eq!(
+            origin_string(&url("https://[::1]:8443/a")).as_deref(),
+            Some("https://[::1]:8443/")
+        );
+        assert_eq!(origin_string(&url("file:///tmp/x")), None);
+    }
+
+    #[test]
+    fn try_upgrade_only_for_plain_http_non_loopback() {
+        assert_eq!(
+            try_upgrade_https("http://example.com/a?b=1#c").as_deref(),
+            Some("https://example.com/a?b=1#c")
+        );
+        assert_eq!(
+            try_upgrade_https("HTTP://Example.com/Path").as_deref(),
+            Some("https://Example.com/Path")
+        );
+        assert_eq!(try_upgrade_https("https://example.com/"), None);
+        assert_eq!(try_upgrade_https("http://localhost/"), None);
+        assert_eq!(try_upgrade_https("http://foo.localhost:8080/"), None);
+        assert_eq!(try_upgrade_https("http://127.0.0.1/"), None);
+        assert_eq!(try_upgrade_https("http://[::1]:99/"), None);
+        assert_eq!(try_upgrade_https("http://[0:0:0:0:0:0:0:1]/"), None);
+        assert_eq!(try_upgrade_https("relative"), None);
+        assert_eq!(try_upgrade_https("ftp://example.com/"), None);
+    }
+
+    #[test]
+    fn hint_modes() {
+        assert!(!hint_is_stripped("sec-ch-ua-model", ClientHintsMode::Allow));
+        assert!(hint_is_stripped("sec-ch-ua-model", ClientHintsMode::Minimize));
+        assert!(!hint_is_stripped("sec-ch-ua", ClientHintsMode::Minimize));
+        assert!(!hint_is_stripped(
+            "sec-ch-prefers-color-scheme",
+            ClientHintsMode::Minimize
+        ));
+        assert!(hint_is_stripped("sec-ch-ua", ClientHintsMode::Disable));
+        assert!(hint_is_stripped(
+            "sec-ch-ua-platform",
+            ClientHintsMode::Disable
+        ));
+        assert!(!hint_is_stripped(
+            "sec-ch-prefers-color-scheme",
+            ClientHintsMode::Disable
+        ));
+    }
+
+    #[test]
+    fn same_origin_compares_effective_port() {
+        let url = |s: &str| Url::parse(s).expect("url de prueba válida");
+        assert!(same_origin(
+            &url("https://example.com:443/a"),
+            &url("https://example.com/b")
+        ));
+        assert!(!same_origin(
+            &url("http://example.com/a"),
+            &url("https://example.com/a")
+        ));
+        assert!(!same_origin(
+            &url("https://example.com:8443/a"),
+            &url("https://example.com/a")
+        ));
+    }
+}

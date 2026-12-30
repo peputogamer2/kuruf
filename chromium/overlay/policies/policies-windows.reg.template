@@ -1,0 +1,36 @@
+Windows Registry Editor Version 5.00
+
+; Kuruf - plantilla de politicas para Chromium 159 en Windows (x64).
+; Ruta: HKLM\SOFTWARE\Policies\Chromium (build SIN marca Google; para Google
+; Chrome seria SOFTWARE\Policies\Google\Chrome, que NO aplica aqui).
+; Requiere permisos de administrador. Importar con: reg import <archivo>.reg
+; Los valores DICT (ProxySettings, ExtensionSettings) se guardan como una
+; cadena REG_SZ con JSON, que es como Chromium lee las politicas dict en
+; Windows. Verificar en chrome://policy tras importar.
+; El ID de extension abcdefghijklmnopabcdefghijklmnop y la URL
+; https://updates.kuruf.example/... son marcadores de posicion: sustituir por
+; la extension de compania real y su manifiesto de actualizacion.
+; La lista ExtensionInstallForcelist (REG_MULTI_SZ) se omite aqui: se usa
+; ExtensionSettings, que la sustituye y ademas permite fijar toolbar_pin.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Chromium]
+"ProxySettings"="{\"ProxyMode\":\"fixed_servers\",\"ProxyServer\":\"http://127.0.0.1:8787\",\"ProxyBypassList\":\"localhost,127.0.0.1,[::1],<local>\"}"
+"ExtensionSettings"="{\"abcdefghijklmnopabcdefghijklmnop\":{\"installation_mode\":\"force_installed\",\"update_url\":\"https://updates.kuruf.example/companion/update.xml\",\"toolbar_pin\":\"force_pinned\"},\"*\":{\"installation_mode\":\"allowed\"}}"
+"MetricsReportingEnabled"=dword:00000000
+"SafeBrowsingProtectionLevel"=dword:00000000
+"SafeBrowsingEnabled"=dword:00000000
+"BackgroundModeEnabled"=dword:00000000
+"SyncDisabled"=dword:00000001
+"BrowserSignin"=dword:00000000
+"SearchSuggestEnabled"=dword:00000000
+"UrlKeyedAnonymizedDataCollectionEnabled"=dword:00000000
+"NetworkPredictionOptions"=dword:00000002
+"WebRtcIPHandling"="disable_non_proxied_udp"
+"ChromeVariations"=dword:00000002
+"BuiltInDnsClientEnabled"=dword:00000000
+"DnsOverHttpsMode"="off"
+"UserFeedbackAllowed"=dword:00000000
+"PromotionalTabsEnabled"=dword:00000000
+"PasswordManagerEnabled"=dword:00000000
+"AutofillAddressEnabled"=dword:00000000
+"AutofillCreditCardEnabled"=dword:00000000

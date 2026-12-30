@@ -1,0 +1,309 @@
+# =============================================================================
+# Kürüf — args.gn para Chromium 159.0.8154.112 + ungoogled-chromium 159.0.8154.112-1
+# =============================================================================
+# Este archivo es la configuración GN de Kürüf. Se copia a <src>/out/kuruf/args.gn.
+# En Linux, scripts/build-chromium.sh añade además chromium/args.linux.gn
+# (ver sección LINUX al final). En Windows no se añade nada extra.
+#
+# Todos los flags activos de este archivo han sido verificados contra el código
+# de Chromium 159.0.8154.112 (declaración `declare_args()` real y valor por
+# defecto). La procedencia de cada uno está anotada entre corchetes:
+#   [U] = viene del flags.gn de ungoogled-chromium 159.0.8154.112-1 (valor conservado)
+#   [U*] = viene de ungoogled-chromium pero Kürüf cambia el valor
+#   [K] = lo añade Kürüf (verificado en Chromium 159 / V8 / FFmpeg del tag)
+#   [K?] = existe en Chromium 159 pero Kürüf lo deja en su valor por defecto
+#          (comentado, solo como opción documentada; NO activo)
+# Los flags que el brief sugería pero que NO existen en Chromium 159 están al
+# final, comentados y explicados (no se pasan a GN).
+#
+# Referencias de verificación (tag 159.0.8154.112):
+#   https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/<ruta>
+#   V8: revisión ac27cdef9f6b34eb0df0842974001cc4fcca4dbc (DEPS de Chromium 159)
+#   FFmpeg: revisión 69fcec9338cdd9f1c48ee80851c2edbb337328b7 (DEPS de Chromium 159)
+# El detalle de cada verificación está en docs/CHROMIUM_FORK.md y en
+# swarm/reports/agente-d-chromium.md.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Modo de compilación, tamaño y símbolos
+# -----------------------------------------------------------------------------
+
+# [K] Build oficial: optimizaciones completas, sin DCHECKs, sin código de test.
+#     Verificado en build/config/BUILDCONFIG.gn:136 (default false).
+is_official_build = true
+
+# [K] Sin símbolos de depuración. Por defecto, is_official_build=true implica
+#     symbol_level=2 (build/config/compiler/compiler.gni:120-161); lo forzamos a 0.
+#     Verificado en build/config/compiler/compiler.gni:161.
+is_debug = false
+dcheck_always_on = false            # [K] build/config/dcheck_always_on.gni:25
+is_component_build = false          # [K] build/config/BUILDCONFIG.gn:171
+
+# [K] Cero símbolos en todo el árbol (Chromium, Blink y V8).
+#     symbol_level: build/config/compiler/compiler.gni:161
+#     blink_symbol_level: third_party/blink/renderer/config.gni:40
+#     v8_symbol_level: v8/gni/v8.gni:108 (V8 ac27cdef…)
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+
+# [U] No emitir tablas de unwind (las usa Crashpad para simbolizar en servidor;
+#     Kürüf no envía crash reports). Verificado en compiler.gni:219.
+exclude_unwind_tables = true
+
+# [K] ThinLTO: binarios más pequeños y enlazado más rápido que LTO completo.
+#     Requiere clang + lld (el toolchain por defecto de depot_tools en Win/Linux;
+#     con is_official_build=true ya es el valor por defecto en compiler.gni:90).
+use_thin_lto = true
+
+# [U] Sin PGO de Google: no se descargan perfiles de optimización de servidores de
+#     Google ni se compila con ellos. Verificado en
+#     build/config/compiler/pgo/pgo.gni:26 (fase 0 = PGO desactivado).
+#     Contrapartida honesta: se pierde parte de la ganancia de rendimiento/tamaño
+#     que Google obtiene con PGO; se gana reproducibilidad y cero dependencia externa.
+chrome_pgo_phase = 0
+
+# [U] Los plugins de compiler de Chromium (p. ej. raw_ptr) no son necesarios para
+#     un build sin símbolos y con clang de depot_tools. Verificado en
+#     build/config/clang/clang.gni:66.
+clang_use_chrome_plugins = false
+
+# [U] No tratar warnings como errores (el código de ungoogled y builds sin PGO
+#     pueden emitir warnings nuevos). Verificado en compiler.gni:169.
+treat_warnings_as_errors = false
+
+# [U] Mantener numeración de versión estándar. Verificado en
+#     base/version_info/use_unofficial_version_number.gni:8.
+use_unofficial_version_number = false
+
+# [U] Endurecimiento del intérprete Drumbrake de V8 (bounds checks). Verificado
+#     en v8/gni/v8.gni:153 y v8/BUILD.gn:1674-1675 (V8 ac27cdef…).
+v8_drumbrake_bounds_checks = true
+
+# [K?] Opciones de tamaño NO activadas por defecto:
+# optimize_for_size = true          # build/config/compiler/compiler.gni:100; -Os en
+#                                   # parte del código: menos tamaño, menos velocidad.
+#                                   # No medido en Kürüf; descomentar para priorizar tamaño.
+# use_dawn = false                  # ui/gl/features.gni:15; quita WebGPU/Dawn (ahorro
+#                                   # grande) pero deshabilita WebGPU.
+# enable_av1_decoder = false        # media/media_options.gni:157; quita decodificador AV1.
+
+# -----------------------------------------------------------------------------
+# 2. Des-Googlificación (API keys, field trials, Safe Browsing, telemetría)
+# -----------------------------------------------------------------------------
+
+# [U] Sin claves API de Google ni OAuth de Google incrustadas. Verificados en
+#     google_apis/config.gni:21 y google_apis/BUILD.gn:25,28,31.
+use_official_google_api_keys = false
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+
+# [U] Sin configuración de field trials de testing embebida. Verificado en
+#     components/variations/service/BUILD.gn:14.
+#     (El parche core/bromite/disable-fetching-field-trials.patch desactiva además
+#     la descarga de field trials en tiempo de ejecución.)
+disable_fieldtrial_testing_config = true
+
+# [U] Safe Browsing desactivado en compilación (0 = sin porciones que dependen de
+#     Content/Blink). Verificado en components/safe_browsing/buildflags.gni:23-27
+#     (en escritorio el valor por defecto es 1). Los parches de ungoogled
+#     (fix-building-without-safebrowsing.patch, etc.) hacen que el build funcione
+#     con 0.
+safe_browsing_mode = 0
+
+# [U] Sin informes de red de Chromium (Reporting API / Network Error Logging).
+#     Verificado en net/features.gni:36.
+enable_reporting = false
+
+# [U] Sin mDNS ni descubrimiento de servicios locales (Chrome Apps / impresión
+#     local / Cast). Verificados en net/features.gni:32 y
+#     chrome/common/features.gni:66.
+enable_mdns = false
+enable_service_discovery = false
+
+# [U] Sin la extensión de Hangouts (servicios de Google). Verificado en
+#     chrome/common/features.gni:62.
+enable_hangout_services_extension = false
+
+# [K] Sin Google Lens de escritorio (búsqueda visual de Google).
+#     Verificado en components/lens/features.gni:16 (default = toolkit_views).
+#     También deja en false enable_lens_overlay_backend (derivado).
+enable_lens_desktop = false
+
+# [K] Sin "Compose / Help me write" (IA generativa de Chrome). Verificado en
+#     components/compose/features.gni:7 (default true en escritorio).
+enable_compose = false
+
+# [K] Sin traducción en dispositivo (modelo de IA descargable). Verificado en
+#     components/on_device_translation/buildflags/features.gni:8.
+enable_on_device_translation = false
+
+# [K] Sin "Guardar en Google Drive" en el visor de PDF. Verificado en
+#     pdf/features.gni:20 (default = enable_pdf).
+enable_pdf_save_to_drive = false
+
+# [K] Sin detección automática de portales cautivos (hace sondas HTTP de fondo;
+#     históricamente contra endpoints de Google). Verificado en
+#     components/captive_portal/core/features.gni:9. Los portales siguen siendo
+#     usables a mano (la pestaña de login automática ya no aparece).
+enable_captive_portal_detection = false
+
+# [K?] Opciones anti-Google que NO se activan (no verificadas o no deseadas):
+# enable_google_now = false         # NO EXISTE como arg GN en Chromium 159.
+# enable_component_updater = false  # NO EXISTE como arg GN en Chromium 159.
+# use_crashpad = false / enable_breakpad = false  # NO EXISTEN como args GN.
+#     (El crash reporter se elimina con el parche de ungoogled
+#      core/ungoogled-chromium/disable-crash-reporter.patch.)
+
+# -----------------------------------------------------------------------------
+# 3. Funciones de escritorio: updater, segundo plano, remoting, Widevine
+# -----------------------------------------------------------------------------
+
+# [K] Sin Google Update / Chromium Updater. Verificado en
+#     chrome/browser/buildflags.gni:16 (enable_updater), :20
+#     (enable_update_notifications) y :13 (enable_platform_experience).
+#     En Chromium sin marca Google ya valen false; se fijan explícitamente para
+#     que el build de Kürüf no dependa de esos defaults. En Linux/Windows el
+#     updater ni se compila ni se empaqueta.
+enable_updater = false
+enable_update_notifications = false
+enable_platform_experience = false
+
+# [K] Sin apps en segundo plano al cerrar la ventana. Verificado en
+#     chrome/common/features.gni:48 (default true en escritorio).
+enable_background_mode = false
+
+# [U] Sin Chrome Remote Desktop (remoting). Verificado en
+#     remoting/remoting_enable.gni:13 (en Windows el default es true).
+enable_remoting = false
+
+# [K] Sin remoting de medios (Cast de vídeo remoto). Verificado en
+#     media/media_options.gni:376. Deja enable_media_remoting_rpc en false.
+enable_media_remoting = false
+
+# [U*] Sin Widevine (CDM de DRM de Google). ungoogled lo ponía a true; Kürüf lo
+#      desactiva: menos código, sin componentes CDM y sin descargas de Widevine.
+#      Verificado en third_party/widevine/cdm/widevine.gni:14 (en Chromium sin
+#      marca Google ya vale false). Contrapartida: los sitios con DRM (Netflix,
+#      Spotify web, etc.) no reproducirán contenido protegido.
+enable_widevine = false
+
+# [K] Sin SwiftShader (renderizado WebGL/WebGPU por software). Verificado en
+#     ui/gl/features.gni:27 (default true en escritorio; solo se usa en
+#     ui/gl/BUILD.gn). Ahorro de tamaño notable (libvk_swiftshader + ANGLE).
+#     Contrapartida: en máquinas sin GPU/VM sin aceleración, WebGL puede no
+#     estar disponible. Comentar esta línea para restaurar el comportamiento
+#     de Chromium.
+enable_swiftshader = false
+
+# -----------------------------------------------------------------------------
+# 4. Extensiones (¡completas!) y PDF
+# -----------------------------------------------------------------------------
+
+# [K] Extensiones completas de Chromium (Windows/Linux/macOS). Verificado en
+#     extensions/buildflags/buildflags.gni:48 (default true en escritorio; se
+#     fija explícitamente porque es requisito de Kürüf). enable_extensions_core,
+#     enable_platform_apps y enable_hosted_apps derivan a true.
+#     La Chrome Web Store de Google no se usa por defecto (ungoogled sustituye
+#     sus URLs por dominios .qjz9zk bloqueados); las extensiones se instalan
+#     desde archivo/zip, unpacked o desde una tienda propia futura.
+enable_extensions = true
+
+# [K] PDF nativo activado (lector integrado; sin guardar en Drive).
+#     Verificado en pdf/features.gni:12.
+enable_pdf = true
+
+# -----------------------------------------------------------------------------
+# 5. Impresión: sin vista previa (WebUI pesada), con diálogo básico del sistema
+# -----------------------------------------------------------------------------
+# En Chromium 159 NO existe `enable_basic_printing` (ver notas al final).
+# Los args reales son enable_printing, enable_print_preview y
+# enable_basic_print_dialog (printing/buildflags/buildflags.gni:13, 30, 34).
+# Mantener enable_printing=true es obligatorio: printing/BUILD.gn:19 hace
+# assert(enable_printing).
+
+# [K] Impresión activada (valor por defecto en escritorio; explícito).
+enable_printing = true
+
+# [K] Sin vista previa de impresión (WebUI + PDF + compositor de impresión).
+#     Verificado en printing/buildflags/buildflags.gni:30 (default
+#     enable_printing && enable_pdf && !is_android).
+enable_print_preview = false
+
+# [K] Se conserva el diálogo de impresión básico del sistema.
+#     Verificado en printing/buildflags/buildflags.gni:34 (default
+#     enable_printing && !is_chromeos).
+enable_basic_print_dialog = true
+
+# [K?] Opciones de impresión que NO se tocan:
+# enable_oop_printing = false       # printing/buildflags/buildflags.gni:48; impresión
+#                                   # fuera de proceso (más aislamiento, algo más de código).
+# use_cups = false                  # printing/buildflags/buildflags.gni:41; Linux/macOS:
+#                                   # sin CUPS. En Linux desactivaría el diálogo básico real.
+
+# -----------------------------------------------------------------------------
+# 6. Códecs: H.264/AAC/MP4 (decisión de Kürüf; coste pequeño, compatibilidad alta)
+# -----------------------------------------------------------------------------
+# Chromium sin marca Google compila FFmpeg en modo "Chromium" (sin H.264/AAC/MP4).
+# Kürüf activa los códecs propietarios para poder reproducir vídeo en la web.
+# Verificados en build/config/features.gni:31 (proprietary_codecs) y
+# third_party/ffmpeg/ffmpeg_options.gni (ffmpeg_branding; repo FFmpeg fijado en
+# DEPS, revisión 69fcec9338cdd9f1c48ee80851c2edbb337328b7).
+# Si se busca el mínimo tamaño posible, poner ambos valores por defecto
+# (false / "Chromium"): se pierde H.264/AAC/MP4.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# -----------------------------------------------------------------------------
+# 7. Plataformas
+# -----------------------------------------------------------------------------
+# target_os y target_cpu son variables integradas de GN: por defecto toman el SO
+# y la CPU del host (Windows x64 -> "win"/"x64"; Linux x64 -> "linux"/"x64").
+# No hace falta fijarlas en builds nativos.
+#
+# --- LINUX ---
+# En Linux con sysroot, ui/qt/qt.gni:12-13 pone use_qt5=true y use_qt6=true por
+# defecto (dependencias Qt para selectores de archivo). Kürüf no quiere Qt:
+#   use_qt5 = false
+#   use_qt6 = false
+# `use_qt` NO es un argumento GN en Chromium 159: es una variable calculada
+# (use_qt = use_qt5 || use_qt6) en ui/qt/qt.gni:25. Por eso no se escribe
+# `use_qt = false` en args.gn. scripts/build-chromium.sh añade automáticamente
+# chromium/args.linux.gn (que contiene use_qt5/use_qt6 = false) al args.gn final.
+#
+# --- WINDOWS ---
+# No requiere argumentos GN extra en args.gn: usar depot_tools (clang-cl + lld
+# + Windows SDK) y Visual Studio Build Tools. `enable_remoting=false` ya está
+# arriba (en Windows su default sería true). El updater de Chromium no se
+# compila porque enable_updater=false.
+#
+# --- macOS ---
+# No soportado por Kürüf en esta ola. Si se intenta, revisar antes los flags
+# específicos de macOS (firma, SDK, etc.); no verificado.
+
+# -----------------------------------------------------------------------------
+# 8. Flags sugeridos en el brief que NO existen en Chromium 159 (no se ponen)
+# -----------------------------------------------------------------------------
+# - enable_nacl: NaCl ya no está en Chromium 159 (no existe native_client/ ni
+#   ningún declare_args con ese nombre). No aplica.
+# - enable_google_now: no existe ningún declare_args con ese nombre en el árbol
+#   inspeccionado (Google Now fue retirado hace años).
+# - enable_mus: no existe (components/mus no existe en Chromium 159).
+# - enable_basic_printing: no existe; los reales son enable_printing,
+#   enable_print_preview y enable_basic_print_dialog (ver sección 5).
+# - enable_component_updater: no existe tal arg; components/component_updater y
+#   chrome/updater no declaran ninguno. El updater se controla con
+#   enable_updater; los componentes de Google se neutralizan con los parches de
+#   ungoogled (domain substitution + block-requests) y las políticas.
+# - enable_crashpad / enable_breakpad / enable_crash_reporter / use_crashpad:
+#   no aparecen como declare_args en los 4275 .gn/.gni indexados del arbol
+#   inspeccionado; el crash reporter se elimina con el parche
+#   disable-crash-reporter.patch de ungoogled.
+# - enable_webui: no existe como arg global; hay args granulares por feature
+#   (enable_webui_ntp, enable_webui_history, etc.) que Kürüf no toca.
+# - use_qt: no es argumento (variable calculada); usar use_qt5/use_qt6 = false
+#   en Linux (ver chromium/args.linux.gn).
+# - enable_extra_locales: no existe con ese nombre; las locales extra de
+#   ungoogled las añade extra/ungoogled-chromium/enable-extra-locales.patch.
+# =============================================================================

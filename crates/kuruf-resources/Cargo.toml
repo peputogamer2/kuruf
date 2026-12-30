@@ -5,3 +5,6 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 description = "Kürüf: scriptlets y recursos neutered propios, compatibles con la sintaxis de uBlock Origin"
+
+[dependencies]
+serde_json = "1.0.157"

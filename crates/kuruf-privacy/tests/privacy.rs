@@ -281,9 +281,11 @@ fn clean_url_handles_empty_segments_and_unusual_shapes() {
         e.clean_url("https://example.com/?=x&utm_source=1"),
         ("https://example.com/?=x".to_string(), vec!["utm_source".to_string()])
     );
-    // Solo '=' y nada más.
-    assert_eq!(e.clean_url("https://example.com/?")
-        , ("https://example.com/?".to_string(), vec![]));
+    // El signo '?' sin query no se toca.
+    assert_eq!(
+        e.clean_url("https://example.com/?"),
+        ("https://example.com/?".to_string(), vec![])
+    );
     // Un parámetro con nombre de tracker como valor de otro no se toca.
     assert_eq!(
         e.clean_url("https://example.com/?next=utm_source&utm_source=1"),
@@ -460,6 +462,7 @@ fn hardening_disabled_flag_returns_empty() {
 fn upgrade_http_to_https() {
     let mut cfg = PrivacyConfig::default();
     cfg.https_upgrade = true;
+    cfg.send_gpc = false;
     let e = PrivacyEngine::new(cfg);
 
     let res = e.sanitize_request(
@@ -476,7 +479,7 @@ fn upgrade_http_to_https() {
     );
     assert_eq!(
         res.changes[0].detail,
-        "http://example.com/a/b?utm_source=x&ok=1#frag -> https://example.com/a/b?ok=1#frag"
+        "http://example.com/a/b?utm_source=x&ok=1#frag -> https://example.com/a/b?utm_source=x&ok=1#frag"
     );
     assert_eq!(res.changes[1].detail, "utm_source");
 }
@@ -1143,7 +1146,8 @@ fn client_hints_disable_removes_all_sec_ch_ua() {
     let res = e.sanitize_request("https://example.com/", None, &hint_headers());
     let names: Vec<&str> = res.headers.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(names, vec!["Sec-CH-Prefers-Color-Scheme", "User-Agent"]);
-    assert_eq!(res.changes.len(), 4 + 8);
+    // 3 client hints de baja entropía (Sec-CH-UA, -Mobile, -Platform) + 8 de alta.
+    assert_eq!(res.changes.len(), 3 + 8);
     assert!(res
         .changes
         .iter()
@@ -1185,7 +1189,7 @@ fn full_pipeline_combined() {
 
     let incoming = headers(&[
         ("Host", "example.com"),
-        ("Referer", "https://news.example.com/article?utm_source=keep"),
+        ("Referer", "https://news.other.org/article?utm_source=keep"),
         ("X-Client-Data", "abc"),
         ("Sec-CH-UA-Model", "Pixel 9"),
         ("Sec-CH-UA-Platform", "\"Android\""),
@@ -1193,7 +1197,7 @@ fn full_pipeline_combined() {
     ]);
     let res: SanitizedRequest = e.sanitize_request(
         "http://example.com/page?utm_source=keep&utm_medium=email&fbclid=1&q=rust#top",
-        Some("https://news.example.com/article?utm_source=keep"),
+        Some("https://news.other.org/article?utm_source=keep"),
         &incoming,
     );
 
@@ -1207,7 +1211,7 @@ fn full_pipeline_combined() {
         res.headers,
         headers(&[
             ("Host", "example.com"),
-            ("Referer", "https://news.example.com/"),
+            ("Referer", "https://news.other.org/"),
             ("Sec-CH-UA-Platform", "\"Android\""),
             ("Accept-Language", "es-ES"),
             ("Sec-GPC", "1"),
@@ -1220,8 +1224,8 @@ fn full_pipeline_combined() {
             "upgraded-https",
             "removed-param",
             "removed-param",
-            "stripped-header",
             "rewrote-referrer",
+            "stripped-header",
             "stripped-header",
             "added-gpc",
             "added-dnt",
@@ -1234,8 +1238,8 @@ fn full_pipeline_combined() {
             "http://example.com/page?utm_source=keep&utm_medium=email&fbclid=1&q=rust#top -> https://example.com/page?utm_source=keep&utm_medium=email&fbclid=1&q=rust#top",
             "utm_medium",
             "fbclid",
+            "https://news.other.org/",
             "X-Client-Data",
-            "https://news.example.com/",
             "Sec-CH-UA-Model",
             "1",
             "1",

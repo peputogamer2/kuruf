@@ -5,16 +5,14 @@
 //! gestionar listas de filtros y la configuración, y lanzar el proxy local.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::{Args, Parser, Subcommand};
 use kuruf_config::Config;
-use kuruf_engine::{
-    Config as Cfg, ListStats, RequestType, Shield, ShieldRequest, ShieldVerdict, VerdictAction,
-};
+use kuruf_engine::{RequestType, Shield, ShieldRequest, ShieldVerdict, VerdictAction};
 use kuruf_lists::{
-    internal_list_text, update_lists, Catalog, Fetcher, ListStore, UpdateReport, INTERNAL_ID,
+    update_lists, Catalog, Fetcher, ListStore, UpdateReport, INTERNAL_ID,
 };
 
 const ABOUT: &str = "Kürüf — navegación privada, rápida y ligera. El viento no deja rastro.";
@@ -82,17 +80,14 @@ struct CheckArgs {
     #[arg(long = "header", value_name = "NOMBRE:VALOR")]
     headers: Vec<String>,
 
-    /// Reglas dinámicas extra (formato "My rules" de uBO, separadas por ';' o saltos de línea)
+    /// Reglas dinámicas que sustituyen a las de la config (formato "My rules" de uBO,
+    /// separadas por ';' o saltos de línea)
     #[arg(long, value_name = "REGLAS")]
     dynamic: Option<String>,
 
     /// Sitio de confianza extra (host o URL; repetible)
     #[arg(long = "trust", value_name = "HOST")]
     trust: Vec<String>,
-
-    /// Ignorar las listas/reglas de la configuración y usar solo las indicadas
-    #[arg(long)]
-    bare: bool,
 
     /// Salida en JSON
     #[arg(long)]
@@ -188,7 +183,8 @@ fn config_path(cli_config: &Option<PathBuf>) -> PathBuf {
 
 fn load_config(cli_config: &Option<PathBuf>) -> Result<Config, String> {
     let path = config_path(cli_config);
-    let mut cfg = Config::load(&path).map_err(|e| format!("no se pudo leer {}: {e:?}", path.display()))?;
+    let mut cfg =
+        Config::load(&path).map_err(|e| format!("no se pudo leer {}: {e:?}", path.display()))?;
     let _ = cfg.validate();
     Ok(cfg)
 }
@@ -203,7 +199,7 @@ fn full_catalog(cfg: &Config) -> Catalog {
     Catalog::builtin().with_extra(&extra)
 }
 
-/// Devuelve los ids activos según la configuración (enabled + suscripciones extra).
+/// Ids activos según la configuración (enabled + suscripciones extra), sin duplicados.
 fn active_list_ids(cfg: &Config) -> Vec<String> {
     let mut ids: Vec<String> = Vec::new();
     for id in cfg
@@ -219,14 +215,14 @@ fn active_list_ids(cfg: &Config) -> Vec<String> {
     ids
 }
 
-/// Carga los textos de listas activas desde la caché. Devuelve (listas, faltantes).
+/// Carga los textos de listas activas desde la caché. Devuelve (listas, ids faltantes).
 fn load_cached_lists(cfg: &Config) -> (Vec<(String, String)>, Vec<String>) {
     let store = ListStore::new(cfg.lists_dir());
     let mut lists: Vec<(String, String)> = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     for id in active_list_ids(cfg) {
         if id == INTERNAL_ID {
-            continue; // Shield la añade siempre
+            continue; // el escudo la añade siempre
         }
         match store.snapshot(&id) {
             Some(snap) => lists.push((id, snap.text)),
@@ -236,7 +232,7 @@ fn load_cached_lists(cfg: &Config) -> (Vec<(String, String)>, Vec<String>) {
     (lists, missing)
 }
 
-/// Carga listas desde `--list ID=RUTA`. Devuelve (listas, ids cargados).
+/// Carga listas desde `--list ID=RUTA`.
 fn load_manual_lists(specs: &[String]) -> Result<Vec<(String, String)>, String> {
     let mut lists = Vec::new();
     for spec in specs {
@@ -267,45 +263,6 @@ fn prepare_shield(
     extra_trust: &[String],
 ) -> Result<PreparedShield, String> {
     let mut effective = cfg.clone();
-    if !source.lists.is_empty() {
-        // Modo manual: solo las listas indicadas (la interna se añade aparte).
-        let lists = load_manual_lists(&source.lists)?;
-        let loaded = lists.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-        if !source.no_internal {
-            effective.filters.enabled = cfg.filters.enabled;
-        }
-        if let Some(dyn_rules) = extra_dynamic {
-            effective.filters.dynamic_rules = dyn_rules
-                .split([';', '\n'])
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect();
-        }
-        effective
-            .filters
-            .trusted_sites
-            .extend(extra_trust.iter().cloned());
-        let shield = if source.no_internal {
-            // Forzamos que no se añada la interna construyendo con from_config.
-            Shield::from_config(&effective, &lists)
-        } else {
-            Shield::from_config_with_internal(&effective, &lists)
-        };
-        return Ok(PreparedShield {
-            shield,
-            loaded_lists: loaded,
-            missing_lists: Vec::new(),
-        });
-    }
-
-    let (mut lists, missing) = load_cached_lists(&effective);
-    if effective.filters.enabled
-        && !missing.is_empty()
-        && missing.iter().any(|id| id == INTERNAL_ID) == false
-    {
-        // nada: la interna no está en `missing` porque load_cached_lists la salta
-    }
-    let _ = &mut lists;
     if let Some(dyn_rules) = extra_dynamic {
         effective.filters.dynamic_rules = dyn_rules
             .split([';', '\n'])
@@ -317,12 +274,28 @@ fn prepare_shield(
         .filters
         .trusted_sites
         .extend(extra_trust.iter().cloned());
+
+    if !source.lists.is_empty() {
+        let lists = load_manual_lists(&source.lists)?;
+        let loaded = lists.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+        let shield = if source.no_internal {
+            Shield::from_config(&effective, &lists)
+        } else {
+            Shield::from_config_with_internal(&effective, &lists)
+        };
+        return Ok(PreparedShield {
+            shield,
+            loaded_lists: loaded,
+            missing_lists: Vec::new(),
+        });
+    }
+
+    let (lists, missing) = load_cached_lists(&effective);
     let mut loaded: Vec<String> = lists.iter().map(|(id, _)| id.clone()).collect();
     if !source.no_internal && effective.filters.enabled {
         loaded.push(INTERNAL_ID.to_string());
     }
     let shield = if source.no_internal {
-        // Si no se quiere la interna, hay que evitar que from_config la meta: no lo hace.
         Shield::from_config(&effective, &lists)
     } else {
         Shield::from_config_with_internal(&effective, &lists)
@@ -401,15 +374,19 @@ fn cmd_check(cli_config: &Option<PathBuf>, args: CheckArgs) -> Result<(), String
     let headers = parse_headers(&args.headers)?;
     let prepared = prepare_shield(&cfg, &args.source, args.dynamic.as_deref(), &args.trust)?;
 
-    if !args.source.quiet && !args.bare && args.source.lists.is_empty() {
+    if !args.source.quiet && args.source.lists.is_empty() {
         if !prepared.missing_lists.is_empty() {
             print_notice(&format!(
                 "listas sin caché (se ignoran): {}. Ejecuta `kuruf lists update`.",
                 prepared.missing_lists.join(", ")
             ));
         }
-        if prepared.loaded_lists.len() <= 1 {
-            print_notice("no hay listas en caché; solo se usa la lista interna y la config. Ejecuta `kuruf lists update`.");
+        if cfg.filters.enabled
+            && !args.source.no_internal
+            && prepared.missing_lists.is_empty()
+            && prepared.loaded_lists.len() <= 1
+        {
+            print_notice("no hay listas en caché; solo se usa la lista interna. Ejecuta `kuruf lists update`.");
         }
     }
 
@@ -441,6 +418,7 @@ fn cmd_check(cli_config: &Option<PathBuf>, args: CheckArgs) -> Result<(), String
                     "csp": v.csp,
                     "matched": v.matched,
                     "changes": v.changes,
+                    "headers": v.headers,
                 })
             })
             .collect();
@@ -463,11 +441,12 @@ fn cmd_check(cli_config: &Option<PathBuf>, args: CheckArgs) -> Result<(), String
     );
     for (original, v) in &results {
         println!("\n{original}");
-        let mut head = format!("  → {} ({})", action_label(v), match v.action {
+        let code = match v.action {
             VerdictAction::Allow => "allow",
             VerdictAction::Block => "block",
             VerdictAction::Redirect => "redirect",
-        });
+        };
+        let mut head = format!("  → {} ({code})", action_label(v));
         if let Some(by) = &v.blocked_by {
             head.push_str(&format!("  por: {by}"));
         }
@@ -475,8 +454,8 @@ fn cmd_check(cli_config: &Option<PathBuf>, args: CheckArgs) -> Result<(), String
             head.push_str("  [sitio de confianza]");
         }
         println!("{head}");
-        if v.redirect.is_some() {
-            println!("  recurso neutered: {}", v.redirect.as_deref().unwrap_or(""));
+        if let Some(res) = &v.redirect {
+            println!("  recurso neutered: {res}");
         }
         if v.url != *original {
             println!("  URL saneada: {}", v.url);
@@ -617,7 +596,11 @@ fn cmd_lists(cli_config: &Option<PathBuf>, args: ListsArgs) -> Result<(), String
             }
             let mut fetcher = Fetcher::new();
             fetcher.timeout_secs = u.timeout.max(1);
-            println!("Actualizando {} lista(s) en {} …", ids.len(), store.dir().display());
+            println!(
+                "Actualizando {} lista(s) en {} …",
+                ids.len(),
+                store.dir().display()
+            );
             let report: UpdateReport = update_lists(&catalog, &store, &fetcher, &ids);
             if !report.updated.is_empty() {
                 println!("  actualizadas: {}", report.updated.join(", "));
@@ -643,7 +626,11 @@ fn cmd_lists(cli_config: &Option<PathBuf>, args: ListsArgs) -> Result<(), String
                         if is_active { "sí" } else { "no" },
                         human_bytes(snap.meta.bytes),
                         human_age(snap.meta.fetched_at_unix),
-                        if snap.meta.url.is_some() { "remota" } else { "interna" },
+                        if snap.meta.url.is_some() {
+                            "remota"
+                        } else {
+                            "interna"
+                        },
                         &snap.meta.sha256[..snap.meta.sha256.len().min(12)],
                         entry.title
                     ),
@@ -669,7 +656,8 @@ fn cmd_lists(cli_config: &Option<PathBuf>, args: ListsArgs) -> Result<(), String
             let mut cfg = cfg;
             if !cfg.lists.enabled.contains(&id) {
                 cfg.lists.enabled.push(id.clone());
-                cfg.save(&path).map_err(|e| format!("no se pudo guardar {}: {e:?}", path.display()))?;
+                cfg.save(&path)
+                    .map_err(|e| format!("no se pudo guardar {}: {e:?}", path.display()))?;
             }
             println!("Lista '{id}' activada en {}", path.display());
         }
@@ -681,7 +669,8 @@ fn cmd_lists(cli_config: &Option<PathBuf>, args: ListsArgs) -> Result<(), String
             if cfg.lists.enabled.len() == before {
                 println!("La lista '{id}' no estaba activa.");
             } else {
-                cfg.save(&path).map_err(|e| format!("no se pudo guardar {}: {e:?}", path.display()))?;
+                cfg.save(&path)
+                    .map_err(|e| format!("no se pudo guardar {}: {e:?}", path.display()))?;
                 println!("Lista '{id}' desactivada en {}", path.display());
             }
         }
@@ -698,8 +687,10 @@ fn cmd_config(cli_config: &Option<PathBuf>, args: ConfigArgs) -> Result<(), Stri
     match args.cmd {
         ConfigCmd::Path => {
             println!("{}", path.display());
-            let default = Config::default_data_dir();
-            println!("directorio de datos por defecto: {}", default.display());
+            println!(
+                "directorio de datos por defecto: {}",
+                Config::default_data_dir().display()
+            );
         }
         ConfigCmd::Init { force } => {
             if path.exists() && !force {
@@ -739,7 +730,10 @@ fn cmd_config(cli_config: &Option<PathBuf>, args: ConfigArgs) -> Result<(), Stri
 }
 
 fn print_version() {
-    println!("Kürüf {} — «El viento no deja rastro»", kuruf_engine::VERSION);
+    println!(
+        "Kürüf {} — «El viento no deja rastro»",
+        kuruf_engine::VERSION
+    );
     println!("Navegador privado, rápido y ligero: Chromium des-Googlificado + escudo propio en Rust.");
     println!("Licencia: GPL-3.0-or-later. Sin telemetría, sin Google, sin rastreo.");
 }
@@ -760,10 +754,4 @@ fn main() {
         eprintln!("error: {e}");
         std::process::exit(1);
     }
-}
-
-// Evita avisos por imports usados solo según la subcomando disponible.
-#[allow(dead_code)]
-fn _keep_imports(_: Option<Cfg>, _: Option<ListStats>, _: Option<&Path>) {
-    let _ = internal_list_text();
 }

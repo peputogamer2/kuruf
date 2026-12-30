@@ -8,3 +8,8 @@ description = "Kürüf: motor de bloqueo compatible con uBlock Origin (red, cosm
 
 [dependencies]
 kuruf-resources = { path = "../kuruf-resources" }
+regex = "1.13.2"
+url = "2.5.9"
+psl = "2.1.284"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

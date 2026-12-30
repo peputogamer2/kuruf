@@ -1,0 +1,11 @@
+{
+  "policies": {
+    "ProxyMode": "fixed_servers",
+    "ProxyServer": "http://127.0.0.1:8787",
+    "ProxyBypassList": "localhost,127.0.0.1,[::1],<local>",
+    "MetricsReportingEnabled": false,
+    "SafeBrowsingProtectionLevel": 0,
+    "SafeBrowsingEnabled": false,
+    "BackgroundModeEnabled": false
+  }
+}

@@ -242,7 +242,8 @@ pub unsafe extern "C" fn kuruf_shield_free(shield: *mut KurufShield) {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        drop(Box::from_raw(shield));
+        // SAFETY: `shield` proviene de `Box::into_raw` en `kuruf_shield_new`.
+        unsafe { drop(Box::from_raw(shield)) };
     }));
 }
 
@@ -254,7 +255,9 @@ where
         return error_json("handle nulo");
     }
     match catch_unwind(AssertUnwindSafe(|| {
-        let handle = &*shield;
+        // SAFETY: el llamador garantiza que `shield` es un handle válido y vivo
+        // mientras dure la llamada (contrato de la ABI).
+        let handle = unsafe { &*shield };
         f(&handle.shield)
     })) {
         Ok(s) => s,
@@ -324,7 +327,8 @@ pub unsafe extern "C" fn kuruf_shield_reset_stats(shield: *mut KurufShield) {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        (&*shield).shield.reset_stats();
+        // SAFETY: `shield` se comprobó no nulo y es un handle válido por contrato.
+        unsafe { (&*shield).shield.reset_stats() };
     }));
 }
 
@@ -377,7 +381,8 @@ pub unsafe extern "C" fn kuruf_string_free(s: *mut c_char) {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        drop(CString::from_raw(s));
+        // SAFETY: `s` proviene de `CString::into_raw` en `to_c_string`.
+        unsafe { drop(CString::from_raw(s)) };
     }));
 }
 

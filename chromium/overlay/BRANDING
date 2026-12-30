@@ -1,0 +1,30 @@
+# Kuruf - plantilla de marca (formato BRANDING de Chromium)
+# -----------------------------------------------------------------------------
+# NO esta conectada al build todavia: Chromium 159 lee su marca de
+# //chrome/app/theme/<branding_path_component>/BRANDING (ver
+# build/config/chrome_build.gni:94-111). Para usarla en una fase posterior hay
+# que:
+#   1. Copiar este archivo y los iconos a chrome/app/theme/kuruf/ dentro del
+#      arbol de fuentes (via overlay del orquestador o parche propio verificado).
+#   2. Poner en args.gn: branding_path_component = "kuruf",
+#      branding_path_product = "kuruf" y
+#      branding_file_path = "//chrome/app/theme/kuruf/BRANDING".
+#      (Los tres son declare_args reales verificados en chrome_build.gni:94-111.)
+#   3. Sustituir TODOS los recursos que Chromium espera en esa carpeta
+#      (product_logo_*.png, chromium_*.ico/icns, etc.) y compilar para
+#      comprobar que no falta ninguno. Eso NO se ha hecho ni verificado aqui.
+# Se usa "Kuruf" sin diacritico a proposito: los archivos BRANDING alimentan
+# recursos RC/plist/strings con convenciones ASCII (PowerShell 5.1 y RC
+# esperan ASCII); el nombre visible "Kuruf" con dieresis se aplica en .desktop,
+# UI y documentos. Por eso este archivo es 100% ASCII.
+# -----------------------------------------------------------------------------
+COMPANY_FULLNAME=Kuruf
+COMPANY_SHORTNAME=Kuruf
+PRODUCT_FULLNAME=Kuruf
+PRODUCT_SHORTNAME=Kuruf
+PRODUCT_INSTALLER_FULLNAME=Kuruf Installer
+PRODUCT_INSTALLER_SHORTNAME=Kuruf Installer
+COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Kuruf Authors. All rights reserved.
+MAC_BUNDLE_ID=org.kuruf.Kuruf
+MAC_CREATOR_CODE=Kr24
+MAC_TEAM_ID=

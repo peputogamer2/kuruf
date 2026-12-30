@@ -1,0 +1,27 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Kürüf
+Name[en]=Kuruf
+GenericName=Web Browser
+GenericName[es]=Navegador web
+Comment=Navegador privado con escudo nativo
+Comment[en]=Private browser with a native shield
+Exec=kuruf %U
+Icon=kuruf
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/ftp;x-scheme-handler/mailto;application/xhtml+xml;application/xml;
+StartupNotify=true
+StartupWMClass=kuruf
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[es]=Nueva ventana
+Exec=kuruf --new-window
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Name[es]=Nueva ventana privada
+Exec=kuruf --incognito

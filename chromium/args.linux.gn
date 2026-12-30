@@ -1,0 +1,13 @@
+# =============================================================================
+# Kürüf — argumentos GN adicionales solo para Linux (se anexan a args.gn)
+# =============================================================================
+# scripts/build-chromium.sh concatena este archivo a out/kuruf/args.gn cuando
+# target_os es linux. No se usa en Windows.
+#
+# En Chromium 159 `use_qt` NO es un declare_args: es una variable calculada en
+# ui/qt/qt.gni:25 (`use_qt = use_qt5 || use_qt6`). Los args reales son use_qt5 y
+# use_qt6, que por defecto valen `use_sysroot && is_linux && !is_castos &&
+# !is_msan` (ui/qt/qt.gni:12-13) y arrastran dependencias de Qt (moc, Qt5/Qt6)
+# para selectores de archivo nativos. Kürüf usa GTK/portal y no quiere Qt.
+use_qt5 = false
+use_qt6 = false

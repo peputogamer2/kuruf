@@ -553,7 +553,7 @@ mod tests {
     fn demo_config() -> Config {
         let mut cfg = Config::default();
         cfg.storage.data_dir = Some(std::env::temp_dir().to_string_lossy().into_owned());
-        cfg.filters.dynamic_rules = vec!["blocked.test * * block".to_string()];
+        cfg.filters.dynamic_rules = vec!["* blocked.test * block".to_string()];
         cfg.filters.trusted_sites = vec!["trusted.test".to_string()];
         cfg
     }
@@ -652,7 +652,10 @@ mod tests {
             RequestType::Stylesheet,
         ));
         assert_eq!(dyn_block.action, VerdictAction::Block);
-        assert_eq!(dyn_block.blocked_by.as_deref(), Some("blocked.test * * block"));
+        assert_eq!(
+            dyn_block.blocked_by.as_deref(),
+            Some("* blocked.test * block")
+        );
     }
 
     #[test]
@@ -687,7 +690,7 @@ mod tests {
         let cfg = demo_config();
         let lists = demo_lists();
         let shield = Shield::from_config(&cfg, &lists);
-        let inj = shield.page_injection("https://news.example/story");
+        let inj = shield.page_injection("https://example.com/story");
         assert!(!inj.trusted);
         assert!(inj.css.contains(".ad-box"));
         assert!(!inj.js.is_empty()); // hardening JS de privacidad

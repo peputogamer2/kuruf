@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Kuruf symbolic">
+  <title>Kuruf (symbolic)</title>
+  <g fill="currentColor">
+    <polygon points="106,88 122,88 122,164 106,164"/>
+    <polygon points="122,120 148,88 165,88 130,132 122,132"/>
+    <polygon points="122,124 131,124 165,164 148,164"/>
+  </g>
+  <polygon points="64,48 192,48 192,128 128,212 64,128" fill="none" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/>
+</svg>
