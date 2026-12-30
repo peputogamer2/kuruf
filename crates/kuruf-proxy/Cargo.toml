@@ -1,0 +1,11 @@
+[package]
+name = "kuruf-proxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: proxy local HTTP/HTTPS con MITM para aplicar el escudo Kürüf a cualquier Chromium"
+
+[dependencies]
+kuruf-engine = { path = "../kuruf-engine" }
+kuruf-resources = { path = "../kuruf-resources" }

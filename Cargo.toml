@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kuruf-resources",
+    "crates/kuruf-adblock",
+    "crates/kuruf-privacy",
+    "crates/kuruf-config",
+    "crates/kuruf-lists",
+    "crates/kuruf-engine",
+    "crates/kuruf-proxy",
+    "crates/kuruf-ffi",
+    "crates/kuruf-ui",
+    "crates/kuruf-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "GPL-3.0-or-later"
+authors = ["Kürüf contributors"]
+repository = "https://github.com/peputogamer2/kuruf"
+homepage = "https://github.com/peputogamer2/kuruf"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.bench]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,17 @@
+# Rust
+/target
+**/*.rs.bk
+*.pdb
+
+# Datos locales / pruebas
+/data
+/work
+*.log
+*.tmp
+.env
+
+# IDE / SO
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

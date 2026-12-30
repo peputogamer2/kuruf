@@ -1,0 +1,12 @@
+[package]
+name = "kuruf-privacy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: saneamiento de peticiones (GPC, referrer, parámetros de rastreo, client hints) y hardening JS"
+
+[dependencies]
+psl = "2.1"
+serde = { version = "1.0", features = ["derive"] }
+url = "2.5"

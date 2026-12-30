@@ -1,0 +1,15 @@
+[package]
+name = "kuruf-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: ABI C/JSON para incrustar el escudo en el fork de Chromium"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+kuruf-engine = { path = "../kuruf-engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

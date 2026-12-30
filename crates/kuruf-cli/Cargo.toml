@@ -1,0 +1,23 @@
+[package]
+name = "kuruf-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: CLI (kuruf) para probar el escudo, gestionar listas y lanzar el proxy"
+
+[[bin]]
+name = "kuruf"
+path = "src/main.rs"
+
+[dependencies]
+kuruf-adblock = { path = "../kuruf-adblock" }
+kuruf-config = { path = "../kuruf-config" }
+kuruf-engine = { path = "../kuruf-engine" }
+kuruf-lists = { path = "../kuruf-lists" }
+kuruf-privacy = { path = "../kuruf-privacy" }
+kuruf-proxy = { path = "../kuruf-proxy" }
+kuruf-resources = { path = "../kuruf-resources" }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

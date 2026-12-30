@@ -1,0 +1,148 @@
+[Adblock Plus 2.0]
+! Title: Kürüf — Lista interna
+! Description: Lista propia de Kürüf con bloqueos de telemetría, analítica y publicidad muy conocidos, reglas cosméticas genéricas seguras y limpieza de parámetros de seguimiento.
+! Version: 1
+! Expires: 7 days
+! Homepage: https://github.com/peputogamer2/kuruf
+! License: GPL-3.0-or-later
+!
+! Este archivo forma parte de Kürüf y se distribuye bajo GPL-3.0-or-later.
+! Solo usa sintaxis soportada por kuruf-adblock: nada de $cookie, $header,
+! $popup, $redirect ni otras opciones fuera del contrato.
+! Los bloqueos por dominio llevan $third-party para no romper el propio
+! sitio cuando sirve sus propios recursos (p. ej. estadísticas internas).
+!
+! ---------------------------------------------------------------------------
+! 1. Google: analítica, etiquetas y publicidad
+! ---------------------------------------------------------------------------
+
+||google-analytics.com^$third-party
+||analytics.google.com^$third-party
+||googletagmanager.com^$third-party
+||googletagservices.com^$third-party
+||doubleclick.net^$third-party
+||googlesyndication.com^$third-party
+||googleadservices.com^$third-party
+||adservice.google.com^$third-party
+
+! ---------------------------------------------------------------------------
+! 2. Analítica, mapas de calor y medición de audiencia
+! ---------------------------------------------------------------------------
+
+||scorecardresearch.com^$third-party
+||quantserve.com^$third-party
+||quantcount.com^$third-party
+||hotjar.com^$third-party
+||clarity.ms^$third-party
+||mixpanel.com^$third-party
+||amplitude.com^$third-party
+||fullstory.com^$third-party
+||mouseflow.com^$third-party
+||crazyegg.com^$third-party
+||luckyorange.com^$third-party
+||segment.io^$third-party
+||segment.com^$third-party
+||heapanalytics.com^$third-party
+||matomo.cloud^$third-party
+||statcounter.com^$third-party
+
+! ---------------------------------------------------------------------------
+! 3. Redes publicitarias, subastas en tiempo real y contenido patrocinado
+! ---------------------------------------------------------------------------
+
+||taboola.com^$third-party
+||outbrain.com^$third-party
+||criteo.com^$third-party
+||criteo.net^$third-party
+||adnxs.com^$third-party
+||adsrvr.org^$third-party
+||pubmatic.com^$third-party
+||rubiconproject.com^$third-party
+||openx.net^$third-party
+||casalemedia.com^$third-party
+||indexww.com^$third-party
+||mathtag.com^$third-party
+||bluekai.com^$third-party
+||demdex.net^$third-party
+||omtrdc.net^$third-party
+||everesttech.net^$third-party
+||advertising.com^$third-party
+||adsafeprotected.com^$third-party
+||moatads.com^$third-party
+||serving-sys.com^$third-party
+||amazon-adsystem.com^$third-party
+||adroll.com^$third-party
+||sharethrough.com^$third-party
+||teads.tv^$third-party
+||smartadserver.com^$third-party
+||3lift.com^$third-party
+||spotxchange.com^$third-party
+||yieldmo.com^$third-party
+||gumgum.com^$third-party
+||adform.net^$third-party
+||flashtalking.com^$third-party
+||sizmek.com^$third-party
+||bidswitch.net^$third-party
+||krxd.net^$third-party
+||agkn.com^$third-party
+||rlcdn.com^$third-party
+||crwdcntrl.net^$third-party
+||exelator.com^$third-party
+||tapad.com^$third-party
+||adzerk.net^$third-party
+||revcontent.com^$third-party
+||mgid.com^$third-party
+||propellerads.com^$third-party
+||popads.net^$third-party
+||media.net^$third-party
+||lijit.com^$third-party
+||zedo.com^$third-party
+||buysellads.com^$third-party
+
+! ---------------------------------------------------------------------------
+! 4. Píxeles de redes sociales y otros rastreadores de terceros
+! ---------------------------------------------------------------------------
+
+||connect.facebook.net/en_US/fbevents.js$third-party,script
+||bat.bing.com^$third-party
+||static.ads-twitter.com^$third-party
+||analytics.twitter.com^$third-party
+||snap.licdn.com^$third-party
+||px.ads.linkedin.com^$third-party
+||ads.linkedin.com^$third-party
+||ct.pinterest.com^$third-party
+||tr.snapchat.com^$third-party
+||analytics.tiktok.com^$third-party
+||mc.yandex.ru^$third-party
+||top-fwz1.mail.ru^$third-party
+||hm.baidu.com^$third-party
+||static.cloudflareinsights.com^$third-party
+||js.hs-scripts.com^$third-party
+||track.hubspot.com^$third-party
+
+! ---------------------------------------------------------------------------
+! 5. Limpieza de parámetros de seguimiento (complementa a kuruf-privacy)
+! ---------------------------------------------------------------------------
+
+*$removeparam=utm_source
+*$removeparam=utm_medium
+*$removeparam=utm_campaign
+*$removeparam=utm_term
+*$removeparam=utm_content
+*$removeparam=fbclid
+*$removeparam=gclid
+*$removeparam=msclkid
+
+! ---------------------------------------------------------------------------
+! 6. Reglas cosméticas genéricas (selectores conservadores)
+! ---------------------------------------------------------------------------
+
+##.adsbygoogle
+##.ad-banner
+##.ad-container
+##.ad-wrapper
+##.ad-slot
+##.adsbox
+##div[id^="div-gpt-ad"]
+##iframe[src*="doubleclick.net"]
+##iframe[src*="googlesyndication.com"]

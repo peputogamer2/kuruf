@@ -1,0 +1,17 @@
+[package]
+name = "kuruf-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: escudo integral (adblock + privacidad + listas) tras una API única"
+
+[dependencies]
+kuruf-adblock = { path = "../kuruf-adblock" }
+kuruf-privacy = { path = "../kuruf-privacy" }
+kuruf-config = { path = "../kuruf-config" }
+kuruf-lists = { path = "../kuruf-lists" }
+kuruf-resources = { path = "../kuruf-resources" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"

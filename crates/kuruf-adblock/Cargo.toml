@@ -1,0 +1,10 @@
+[package]
+name = "kuruf-adblock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Kürüf: motor de bloqueo compatible con uBlock Origin (red, cosmética, scriptlets, matriz dinámica)"
+
+[dependencies]
+kuruf-resources = { path = "../kuruf-resources" }

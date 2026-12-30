@@ -1,0 +1,73 @@
+Kürüf — avisos de terceros y créditos
+======================================
+
+Kürüf es un navegador privado, rápido y ligero: un fork des-Googlificado de Chromium
+con el escudo, la privacidad, el proxy, la CLI y la interfaz escritos en Rust.
+Su nombre viene del mapudungun: «kürüf» significa viento («el viento no deja rastro»).
+
+Kürüf no está afiliado a Google, Microsoft, Brave, uBlock Origin ni a los autores de
+ungoogled-chromium.
+
+
+1. Chromium
+-----------
+Kürüf se construye sobre el código fuente de Chromium (https://www.chromium.org/),
+bajo licencia BSD-3-Clause y otras licencias de código abierto. Los avisos completos
+de Chromium se conservan en el árbol de fuentes al compilarlo.
+
+
+2. ungoogled-chromium
+---------------------
+La capa de des-Googlificación del fork (conjunto de parches, args GN de referencia,
+listas de poda y sustitución de dominios, y utilidades de aplicación) se vendoriza
+desde el proyecto ungoogled-chromium, etiqueta 159.0.8154.112-1:
+
+    Copyright (c) 2015-2026, The ungoogled-chromium Authors
+    Todos los derechos reservados.
+    Licencia BSD 3-Clause (texto completo en
+    chromium/upstream/ungoogled-chromium/LICENSE).
+
+Kürüf añade su propia configuración (chromium/args.gn), overlay de marca, scripts de
+compilación y documentación, y mantiene la atribución correspondiente.
+
+
+3. uBlock Origin (compatibilidad, sin código copiado)
+-----------------------------------------------------
+Kürüf implementa su propio motor de filtros y sus propios scriptlets en Rust/JS, sin
+copiar código de uBlock Origin. La sintaxis de filtros, los nombres de opciones
+($third-party, $domain, $redirect, $csp, $removeparam, $badfilter, etc.), los nombres
+de scriptlets (+js) y el formato de reglas dinámicas son compatibles con uBlock Origin
+(https://github.com/gorhill/uBlock), obra de Raymond Hill y colaboradores, bajo
+GPL-3.0. Esa compatibilidad de formato es deliberada para que las listas públicas de
+filtros funcionen sin adaptaciones.
+
+Los recursos neutered (noopjs, noop.gif, etc.) y los scriptlets de Kürüf son propios.
+
+
+4. Listas de filtros (descargadas en tiempo de ejecución)
+----------------------------------------------------------
+Kürüf no incluye las listas externas en su código: las descarga el usuario bajo
+demanda desde sus fuentes originales, cada una con su licencia:
+
+  - uBlock filters / uAssets (https://github.com/uBlockOrigin/uAssets) — GPL-3.0.
+  - EasyList y EasyPrivacy (https://easylist.to/) — GPL-3.0 / CC BY-SA 3.0 según
+    la lista.
+  - Peter Lowe's Ad and tracking server list (https://pgl.yoyo.org/adservers/) —
+    CC BY-NC-SA 4.0.
+  - URLhaus Malicious URL Blocklist (https://urlhaus.abuse.ch/) — CC0 / uso libre
+    según su web.
+
+La lista interna `kuruf-internal` es propia y se distribuye con Kürüf bajo
+GPL-3.0-or-later.
+
+
+5. Crates de Rust
+-----------------
+Kürüf usa crates de código abierto de crates.io bajo sus respectivas licencias (MIT,
+Apache-2.0, BSD, ISC, etc.). La lista exacta y sus versiones están en `Cargo.lock`.
+
+
+6. Licencia de Kürüf
+--------------------
+El código propio de Kürüf (crates/, chromium/args.gn, chromium/overlay, scripts/,
+docs/) se publica bajo GPL-3.0-or-later. Ver `LICENSE`.
