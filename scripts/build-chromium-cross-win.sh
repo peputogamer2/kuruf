@@ -246,10 +246,16 @@ fetch_step() {
     export PATH="${depot_tools}:${PATH}"
     export PYTHONDONTWRITEBYTECODE=1
 
-    local src="${WORK_DIR}/chromium/src"
+    # IMPORTANTE: 'fetch chromium' NO crea un subdirectorio 'chromium': deja
+    # src/ y .gclient/ en el directorio actual. Por eso se ejecuta dentro de
+    # ${WORK_DIR}/chromium para que el arbol quede en ${WORK_DIR}/chromium/src,
+    # que es la ruta que esperan todos los demas pasos (apply/build).
+    local checkout="${WORK_DIR}/chromium"
+    local src="${checkout}/src"
+    mkdir -p "$checkout"
     if [ ! -d "${src}/.git" ]; then
-        info "ejecutando 'fetch --nohooks chromium' (descarga grande: decenas de GB)"
-        ( cd "$WORK_DIR" && run fetch --nohooks chromium )
+        info "ejecutando 'fetch --nohooks chromium' en ${checkout} (descarga grande: decenas de GB)"
+        ( cd "$checkout" && run fetch --nohooks chromium )
     else
         info "fuente ya presente en ${src}"
     fi
@@ -266,8 +272,11 @@ fetch_step() {
     resolve_toolchain
 
     # .gclient: añadir target_os = ['win'] si no está.
-    local gclient="${WORK_DIR}/.gclient"
-    if [ ! -f "$gclient" ]; then
+    local gclient="${checkout}/.gclient"
+    if [ ! -f "$gclient" ] && [ -f "${WORK_DIR}/.gclient" ]; then
+        gclient="${WORK_DIR}/.gclient"
+    fi
+    if [ ! -f "$gclient" ] && [ -f "${src}/.gclient" ]; then
         gclient="${src}/.gclient"
     fi
     if [ -f "$gclient" ]; then
@@ -281,7 +290,7 @@ fetch_step() {
             ok "añadido target_os = ['win'] a $gclient"
         fi
     else
-        die "no se encontró .gclient tras 'fetch' (buscado en ${WORK_DIR}/.gclient y ${src}/.gclient)"
+        die "no se encontró .gclient tras 'fetch' (buscado en ${checkout}/.gclient, ${WORK_DIR}/.gclient y ${src}/.gclient)"
     fi
 
     info "gclient sync -D --with_branch_heads --with_tags (sincroniza DEPS de Windows y ejecuta hooks, incluido win_toolchain)"

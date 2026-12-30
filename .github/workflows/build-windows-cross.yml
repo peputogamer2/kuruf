@@ -123,11 +123,37 @@ jobs:
             --work-dir "$RUNNER_TEMP/kuruf-cross-win" \
             --toolchain-dir "$HOME/win_toolchain"
 
-      - name: Compilar Kürüf para Windows (cruzado)
+      - name: "1/3 Obtener fuentes de Chromium (fetch + gclient sync)"
+        run: |
+          set -euo pipefail
+          echo "Fase 1/3: fetch de Chromium 159 + sync de DEPS (target_os=['win'])."
+          echo "Nota: GitHub publica el log de cada paso cuando termina."
+          bash scripts/build-chromium-cross-win.sh --fetch \
+            --work-dir "$RUNNER_TEMP/kuruf-cross-win" \
+            --toolchain-dir "$HOME/win_toolchain"
+
+      - name: "2/3 Aplicar parches, marca Kürüf y args.gn (apply)"
+        env:
+          WITH_WIN_PATCHES: ${{ inputs.with_win_patches }}
+        run: |
+          set -euo pipefail
+          parse_bool() {
+            case "${1:-}" in
+              true) echo 1 ;;
+              false) echo 0 ;;
+              *) echo "::error::valor booleano inválido: '${1:-}'" >&2; exit 1 ;;
+            esac
+          }
+          win_patches="$(parse_bool "$WITH_WIN_PATCHES")"
+          echo "Fase 2/3: prune_binaries, parches ungoogled + Windows seguros, domain substitution y apply-branding.py."
+          args=(--work-dir "$RUNNER_TEMP/kuruf-cross-win" --toolchain-dir "$HOME/win_toolchain" --apply)
+          if [ "$win_patches" -eq 1 ]; then args+=(--with-win-patches); fi
+          bash scripts/build-chromium-cross-win.sh "${args[@]}"
+
+      - name: "3/3 Compilar (gn gen + autoninja)"
         id: build
         env:
           NO_LTO: ${{ inputs.no_lto }}
-          WITH_WIN_PATCHES: ${{ inputs.with_win_patches }}
           FAIL_ON_UNUSED_ARGS: ${{ inputs.fail_on_unused_args }}
           TARGETS: ${{ inputs.targets }}
         run: |
@@ -140,14 +166,12 @@ jobs:
             esac
           }
           no_lto="$(parse_bool "$NO_LTO")"
-          win_patches="$(parse_bool "$WITH_WIN_PATCHES")"
           fail_unused="$(parse_bool "$FAIL_ON_UNUSED_ARGS")"
 
           # Los argumentos se construyen aquí, en un array, a partir de variables de
           # entorno: los inputs nunca se interpolan en el script de shell.
-          args=(--work-dir "$RUNNER_TEMP/kuruf-cross-win" --toolchain-dir "$HOME/win_toolchain" --all)
+          args=(--work-dir "$RUNNER_TEMP/kuruf-cross-win" --toolchain-dir "$HOME/win_toolchain" --build)
           if [ "$no_lto" -eq 1 ]; then args+=(--no-lto); fi
-          if [ "$win_patches" -eq 1 ]; then args+=(--with-win-patches); fi
           if [ "$fail_unused" -eq 1 ]; then args+=(--fail-on-unused-args); fi
 
           targets="$(printf '%s' "$TARGETS" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
@@ -160,6 +184,7 @@ jobs:
             args+=(--target "$targets")
           fi
 
+          echo "Fase 3/3: apply-branding.py + gn gen out/cross-win + autoninja (targets: ${targets:-mini_installer})."
           echo "Ejecutando: bash scripts/build-chromium-cross-win.sh ${args[*]}"
           start="$(date +%s)"
           set +e
@@ -257,7 +282,7 @@ jobs:
           else
             toolchain="no descargado"
           fi
-          flags="--all"
+          flags="--fetch, --apply, --build"
           if [ "${NO_LTO:-}" = "true" ]; then flags="${flags}, --no-lto"; fi
           if [ "${WITH_WIN_PATCHES:-}" = "true" ]; then flags="${flags}, --with-win-patches"; fi
           if [ "${FAIL_ON_UNUSED_ARGS:-}" = "true" ]; then flags="${flags}, --fail-on-unused-args"; fi
@@ -281,6 +306,6 @@ jobs:
             echo "| Ejecución | [${GITHUB_RUN_ID}](${run_url}) |"
             echo ""
             if [ -n "$rc" ] && [ "$rc" != "0" ]; then
-              echo "> El build falló. Revisa el log del paso **Compilar Kürüf para Windows (cruzado)** y la sección «Riesgos y qué hacer si falla» de [\`docs/CROSS_WIN.md\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/CROSS_WIN.md)."
+              echo "> El build falló. Revisa el log del último paso en verde→rojo (1/3 fetch, 2/3 apply o 3/3 compilar) y la sección «Riesgos y qué hacer si falla» de [\`docs/CROSS_WIN.md\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/docs/CROSS_WIN.md)."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
