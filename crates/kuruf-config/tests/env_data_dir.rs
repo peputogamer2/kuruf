@@ -18,10 +18,7 @@ fn kuruf_data_dir_env_overrides_default_paths() {
     // Con variable no vacía: manda sobre APPDATA/HOME.
     std::env::set_var("KURUF_DATA_DIR", &dir);
     assert_eq!(Config::default_data_dir(), expected);
-    assert_eq!(
-        Config::default_config_path(),
-        expected.join("config.toml")
-    );
+    assert_eq!(Config::default_config_path(), expected.join("config.toml"));
 
     let cfg = Config::default();
     assert_eq!(cfg.data_dir(), expected);

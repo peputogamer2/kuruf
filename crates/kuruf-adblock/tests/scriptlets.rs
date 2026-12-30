@@ -24,7 +24,14 @@ fn parses_name_args_and_raw() {
     let e = engine_with("##+js(set-constant, foo.bar, true)\n");
     let r = e.cosmetic_for("https://example.com/");
     assert_eq!(r.scriptlets.len(), 1);
-    assert_eq!(r.scriptlets[0], call("set-constant", &["foo.bar", "true"], "set-constant, foo.bar, true"));
+    assert_eq!(
+        r.scriptlets[0],
+        call(
+            "set-constant",
+            &["foo.bar", "true"],
+            "set-constant, foo.bar, true"
+        )
+    );
     assert!(r.unknown_scriptlets.is_empty());
     assert_eq!(r.counts.scriptlets, 1);
     // El JS es un IIFE generado por kuruf-resources con los args serializados.
@@ -56,7 +63,10 @@ fn escape_sequences_in_args() {
     let r = e.cosmetic_for("https://example.com/");
     assert_eq!(r.scriptlets.len(), 2);
     assert_eq!(r.scriptlets[0].name, "set-constant");
-    assert_eq!(r.scriptlets[0].args, vec!["foo,bar".to_string(), "true".to_string()]);
+    assert_eq!(
+        r.scriptlets[0].args,
+        vec!["foo,bar".to_string(), "true".to_string()]
+    );
     assert_eq!(r.scriptlets[0].raw, "set-constant, foo\\,bar, true");
     assert_eq!(r.scriptlets[1].args, vec!["a\\b".to_string()]);
 }
@@ -89,7 +99,10 @@ fn aliases_resolve_through_kuruf_resources() {
     assert_eq!(r.scriptlets.len(), 5);
     assert!(r.unknown_scriptlets.is_empty());
     let names: Vec<&str> = r.scriptlets.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(names, vec!["set", "nostif", "cookie-remover", "rmnt", "nowoif"]);
+    assert_eq!(
+        names,
+        vec!["set", "nostif", "cookie-remover", "rmnt", "nowoif"]
+    );
     // Cada scriptlet implementado genera su IIFE.
     assert_eq!(r.js.matches("(function(){try{").count(), 5);
 }
@@ -127,7 +140,10 @@ fn scriptlet_exceptions_match_canonical_name_and_args() {
     // la segunda NO porque los args difieren.
     let r = e.cosmetic_for("https://example.com/");
     assert_eq!(r.scriptlets.len(), 1);
-    assert_eq!(r.scriptlets[0].args, vec!["other".to_string(), "false".to_string()]);
+    assert_eq!(
+        r.scriptlets[0].args,
+        vec!["other".to_string(), "false".to_string()]
+    );
     assert_eq!(r.counts.exceptions_applied, 1);
     // En otro dominio no hay excepciones.
     let r = e.cosmetic_for("https://other.com/");
@@ -163,10 +179,7 @@ fn duplicate_scriptlets_are_deduplicated() {
 #[test]
 fn malformed_js_is_counted_as_badfilter() {
     let mut e = FilterEngine::new();
-    let stats = e.add_filter_list(
-        "t",
-        "##+js()\n##+js(   )\n##+js(nowebrtc\n#@#+js()\n",
-    );
+    let stats = e.add_filter_list("t", "##+js()\n##+js(   )\n##+js(nowebrtc\n#@#+js()\n");
     assert_eq!(stats.badfilters, 4, "{stats:?}");
     assert_eq!(stats.scriptlets, 0);
     assert_eq!(stats.cosmetic_exceptions, 0);

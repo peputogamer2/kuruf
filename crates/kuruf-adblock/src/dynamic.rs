@@ -237,8 +237,16 @@ struct DynamicKey {
 impl DynamicKey {
     fn from_rule(rule: &DynamicRule) -> Self {
         DynamicKey {
-            from: rule.from.as_deref().map(normalize_rule_domain).filter(|d| !d.is_empty()),
-            to: rule.to.as_deref().map(normalize_rule_domain).filter(|d| !d.is_empty()),
+            from: rule
+                .from
+                .as_deref()
+                .map(normalize_rule_domain)
+                .filter(|d| !d.is_empty()),
+            to: rule
+                .to
+                .as_deref()
+                .map(normalize_rule_domain)
+                .filter(|d| !d.is_empty()),
             kind: rule.kind,
         }
     }
@@ -378,7 +386,11 @@ impl DynamicMatrix {
                     label_count(domain)
                 }
             };
-            let specific_type = if key.kind == DynamicType::All { 0u8 } else { 1u8 };
+            let specific_type = if key.kind == DynamicType::All {
+                0u8
+            } else {
+                1u8
+            };
             let effective = if action.is_effective() { 1u8 } else { 0u8 };
             let score = (from_labels, to_labels, specific_type, effective);
             let better = match &best {

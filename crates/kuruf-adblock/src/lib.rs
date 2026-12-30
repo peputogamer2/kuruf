@@ -129,7 +129,10 @@ impl RequestType {
         if base.starts_with("image/") {
             return RequestType::Image;
         }
-        if base.starts_with("font/") || base == "application/font-woff" || base == "application/x-font" {
+        if base.starts_with("font/")
+            || base == "application/font-woff"
+            || base == "application/x-font"
+        {
             return RequestType::Font;
         }
         if base.starts_with("audio/") || base.starts_with("video/") {
@@ -174,11 +177,7 @@ pub struct Request<'a> {
 
 impl<'a> Request<'a> {
     /// Crea una petición con método `"GET"`.
-    pub fn new(
-        url: &'a str,
-        document_url: Option<&'a str>,
-        request_type: RequestType,
-    ) -> Self {
+    pub fn new(url: &'a str, document_url: Option<&'a str>, request_type: RequestType) -> Self {
         Request {
             url,
             document_url,

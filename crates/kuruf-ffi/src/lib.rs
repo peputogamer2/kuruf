@@ -21,9 +21,7 @@ use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
-use kuruf_engine::{
-    Config, RequestType, Shield, ShieldRequest, ShieldVerdict, VerdictAction,
-};
+use kuruf_engine::{Config, RequestType, Shield, ShieldRequest, ShieldVerdict, VerdictAction};
 use serde_json::{json, Value};
 
 /// Handle opaco expuesto a C.
@@ -77,8 +75,7 @@ pub fn parse_lists(lists_json: Option<&str>) -> Result<Vec<(String, String)>, St
     if s.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let value: Value =
-        serde_json::from_str(s).map_err(|e| format!("lists JSON inválido: {e}"))?;
+    let value: Value = serde_json::from_str(s).map_err(|e| format!("lists JSON inválido: {e}"))?;
     let arr = value
         .as_array()
         .ok_or_else(|| "lists JSON debe ser un array".to_string())?;
@@ -192,7 +189,10 @@ pub fn verdict_to_json(verdict: &ShieldVerdict) -> String {
 }
 
 /// Crea el escudo desde JSON (lista interna incluida si falta).
-pub fn create_shield(config_json: Option<&str>, lists_json: Option<&str>) -> Result<KurufShield, String> {
+pub fn create_shield(
+    config_json: Option<&str>,
+    lists_json: Option<&str>,
+) -> Result<KurufShield, String> {
     let cfg = parse_config(config_json)?;
     let lists = parse_lists(lists_json)?;
     let shield = Shield::from_config_with_internal(&cfg, &lists);
@@ -399,9 +399,7 @@ mod tests {
 
     #[test]
     fn version_is_exposed() {
-        let v = unsafe { CStr::from_ptr(kuruf_version()) }
-            .to_str()
-            .unwrap();
+        let v = unsafe { CStr::from_ptr(kuruf_version()) }.to_str().unwrap();
         assert_eq!(v, env!("CARGO_PKG_VERSION"));
     }
 

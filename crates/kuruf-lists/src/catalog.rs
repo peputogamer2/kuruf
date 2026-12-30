@@ -347,11 +347,17 @@ mod tests {
         for e in cat.entries() {
             assert!(!e.id.is_empty());
             assert!(!e.title.trim().is_empty(), "título vacío en {}", e.id);
-            assert!(!e.description.trim().is_empty(), "descripción vacía en {}", e.id);
+            assert!(
+                !e.description.trim().is_empty(),
+                "descripción vacía en {}",
+                e.id
+            );
             assert!(!e.group.trim().is_empty(), "grupo vacío en {}", e.id);
             assert!(!e.license.trim().is_empty(), "licencia vacía en {}", e.id);
             assert!(
-                e.homepage.as_deref().is_some_and(|h| h.starts_with("https://")),
+                e.homepage
+                    .as_deref()
+                    .is_some_and(|h| h.starts_with("https://")),
                 "homepage no https en {}",
                 e.id
             );
@@ -362,7 +368,11 @@ mod tests {
             } else {
                 assert!(!e.internal, "{} no debería ser interna", e.id);
                 let url = e.url.as_deref().expect("url de lista pública");
-                assert!(url.starts_with("https://"), "url no https en {}: {url}", e.id);
+                assert!(
+                    url.starts_with("https://"),
+                    "url no https en {}: {url}",
+                    e.id
+                );
                 assert!(!url.contains(' '), "url con espacios en {}", e.id);
                 assert!(e.min_fetch_bytes.is_none() || e.id == "urlhaus");
             }
@@ -397,21 +407,40 @@ mod tests {
     #[test]
     fn verified_urls_are_the_expected_ones() {
         let cat = Catalog::builtin();
-        let url = |id: &str| cat.entry(id).and_then(|e| e.url.clone()).unwrap_or_default();
-        assert_eq!(url("ublock-filters"), "https://ublockorigin.github.io/uAssets/filters/filters.txt");
-        assert_eq!(url("ublock-privacy"), "https://ublockorigin.github.io/uAssets/filters/privacy.txt");
-        assert_eq!(url("ublock-badware"), "https://ublockorigin.github.io/uAssets/filters/badware.txt");
+        let url = |id: &str| {
+            cat.entry(id)
+                .and_then(|e| e.url.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            url("ublock-filters"),
+            "https://ublockorigin.github.io/uAssets/filters/filters.txt"
+        );
+        assert_eq!(
+            url("ublock-privacy"),
+            "https://ublockorigin.github.io/uAssets/filters/privacy.txt"
+        );
+        assert_eq!(
+            url("ublock-badware"),
+            "https://ublockorigin.github.io/uAssets/filters/badware.txt"
+        );
         assert_eq!(
             url("ublock-quick-fixes"),
             "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt"
         );
-        assert_eq!(url("ublock-unbreak"), "https://ublockorigin.github.io/uAssets/filters/unbreak.txt");
+        assert_eq!(
+            url("ublock-unbreak"),
+            "https://ublockorigin.github.io/uAssets/filters/unbreak.txt"
+        );
         assert_eq!(
             url("ublock-annoyances"),
             "https://ublockorigin.github.io/uAssets/filters/annoyances-others.txt"
         );
         assert_eq!(url("easylist"), "https://easylist.to/easylist/easylist.txt");
-        assert_eq!(url("easyprivacy"), "https://easylist.to/easylist/easyprivacy.txt");
+        assert_eq!(
+            url("easyprivacy"),
+            "https://easylist.to/easylist/easyprivacy.txt"
+        );
         assert_eq!(
             url("pgl"),
             "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext"
@@ -421,14 +450,19 @@ mod tests {
             "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt"
         );
         let urlhaus = cat.entry("urlhaus").expect("urlhaus");
-        assert!(urlhaus.min_fetch_bytes.is_some_and(|n| n as u64 > 39_222_675));
+        assert!(urlhaus
+            .min_fetch_bytes
+            .is_some_and(|n| n as u64 > 39_222_675));
     }
 
     #[test]
     fn entry_lookup() {
         let cat = Catalog::builtin();
         assert!(cat.entry("no-existe").is_none());
-        assert_eq!(cat.entry("easylist").map(|e| e.title.as_str()), Some("EasyList"));
+        assert_eq!(
+            cat.entry("easylist").map(|e| e.title.as_str()),
+            Some("EasyList")
+        );
         assert!(cat.entry(INTERNAL_ID).is_some());
     }
 
@@ -436,24 +470,60 @@ mod tests {
     fn with_extra_adds_valid_subscriptions_and_ignores_duplicates() {
         let cat = Catalog::builtin();
         let extra = vec![
-            ("mia-list-1".to_owned(), "  Mi lista  ".to_owned(), " https://example.org/list.txt ".to_owned()),
+            (
+                "mia-list-1".to_owned(),
+                "  Mi lista  ".to_owned(),
+                " https://example.org/list.txt ".to_owned(),
+            ),
             // duplicado del catálogo base -> se ignora
-            ("easylist".to_owned(), "Otro título".to_owned(), "https://evil.example/x.txt".to_owned()),
+            (
+                "easylist".to_owned(),
+                "Otro título".to_owned(),
+                "https://evil.example/x.txt".to_owned(),
+            ),
             // duplicado de la suscripción anterior -> gana la primera
-            ("mia-list-1".to_owned(), "Otro título".to_owned(), "https://example.org/otra.txt".to_owned()),
+            (
+                "mia-list-1".to_owned(),
+                "Otro título".to_owned(),
+                "https://example.org/otra.txt".to_owned(),
+            ),
             // interno reservado
-            ("kuruf-internal".to_owned(), "X".to_owned(), "https://example.org/x.txt".to_owned()),
+            (
+                "kuruf-internal".to_owned(),
+                "X".to_owned(),
+                "https://example.org/x.txt".to_owned(),
+            ),
             // ids inválidos
-            ("../escape".to_owned(), "Mal".to_owned(), "https://example.org/x.txt".to_owned()),
-            ("".to_owned(), "Vacío".to_owned(), "https://example.org/x.txt".to_owned()),
-            ("con espacio".to_owned(), "Mal".to_owned(), "https://example.org/x.txt".to_owned()),
+            (
+                "../escape".to_owned(),
+                "Mal".to_owned(),
+                "https://example.org/x.txt".to_owned(),
+            ),
+            (
+                "".to_owned(),
+                "Vacío".to_owned(),
+                "https://example.org/x.txt".to_owned(),
+            ),
+            (
+                "con espacio".to_owned(),
+                "Mal".to_owned(),
+                "https://example.org/x.txt".to_owned(),
+            ),
             // URL vacía
             ("sin-url".to_owned(), "Sin URL".to_owned(), "   ".to_owned()),
             // título vacío -> se usa el id; sin espacios en el id
-            ("  mia-list-2 ".to_owned(), "   ".to_owned(), "https://example.net/filters.txt".to_owned()),
+            (
+                "  mia-list-2 ".to_owned(),
+                "   ".to_owned(),
+                "https://example.net/filters.txt".to_owned(),
+            ),
         ];
         let ext = cat.with_extra(&extra);
-        assert_eq!(cat.entries().len(), 11, "el catálogo original no debe cambiar");
+        assert_eq!(
+            cat.entries().len(),
+            11,
+            "el catálogo original no debe cambiar"
+        );
         assert_eq!(ext.entries().len(), 13);
 
         let e1 = ext.entry("mia-list-1").expect("mia-list-1");
@@ -471,14 +541,26 @@ mod tests {
         assert_eq!(e2.url.as_deref(), Some("https://example.net/filters.txt"));
 
         // La entrada base no fue reemplazada.
-        assert_eq!(ext.entry("easylist").map(|e| e.title.as_str()), Some("EasyList"));
+        assert_eq!(
+            ext.entry("easylist").map(|e| e.title.as_str()),
+            Some("EasyList")
+        );
         assert!(ext.entry("sin-url").is_none());
         assert!(ext.entry("../escape").is_none());
-        assert_eq!(ext.entries().iter().filter(|e| e.id == "mia-list-1").count(), 1);
+        assert_eq!(
+            ext.entries()
+                .iter()
+                .filter(|e| e.id == "mia-list-1")
+                .count(),
+            1
+        );
 
         // Las adicionales quedan activadas por defecto, al final y en orden.
         let defaults = ext.default_enabled_ids();
-        assert_eq!(&defaults[defaults.len() - 2..], &["mia-list-1", "mia-list-2"]);
+        assert_eq!(
+            &defaults[defaults.len() - 2..],
+            &["mia-list-1", "mia-list-2"]
+        );
         assert!(!defaults.iter().any(|id| id == "ublock-annoyances"));
     }
 

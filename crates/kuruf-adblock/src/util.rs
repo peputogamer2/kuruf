@@ -16,7 +16,10 @@ pub(crate) fn normalize_host(host: &str) -> String {
 /// Devuelve `None` si no se puede determinar un host.
 pub(crate) fn host_of(url: &str) -> Option<String> {
     if let Ok(parsed) = Url::parse(url) {
-        return parsed.host_str().map(normalize_host).filter(|h| !h.is_empty());
+        return parsed
+            .host_str()
+            .map(normalize_host)
+            .filter(|h| !h.is_empty());
     }
     let s = url.trim();
     if s.is_empty() {

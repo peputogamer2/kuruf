@@ -1,0 +1,127 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* ==========================================================================
+ * Kürüf — páginas internas (userContent.css)
+ * Nueva pestaña estilo Brave: aurora de fondo, marca Kürüf, buscador en
+ * píldora y accesos (top sites) grandes y redondeados. Sin JavaScript ni
+ * recursos externos.
+ * ========================================================================== */
+
+@-moz-document url("about:newtab"), url("about:home") {
+  html,
+  body {
+    background: radial-gradient(1100px 560px at 50% -10%, #1d3a56 0%, #0b121a 62%)
+      fixed !important;
+    color: #e6f1f7 !important;
+  }
+
+  /* Ocultamos el logo de la marca anterior para dejar solo Kürüf */
+  .logo-and-wordmark,
+  .logo-and-wordmark-wrapper {
+    display: none !important;
+  }
+
+  .outer-wrapper {
+    padding-top: 0 !important;
+  }
+
+  body::before {
+    content: "Kürüf";
+    display: block;
+    text-align: center;
+    font: 700 64px/1.05 "Segoe UI", system-ui, -apple-system, "Helvetica Neue",
+      sans-serif;
+    letter-spacing: 1px;
+    color: #eaf6fd;
+    text-shadow: 0 0 36px rgba(92, 200, 255, 0.35);
+    margin: 72px auto 4px !important;
+  }
+
+  body::after {
+    content: "El viento no deja rastro · navegación privada";
+    display: block;
+    text-align: center;
+    font: 500 14.5px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.6px;
+    color: #7fc7ee;
+    margin: 0 auto 24px !important;
+  }
+
+  /* Buscador en píldora */
+  .search-wrapper {
+    margin-top: 4px !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input,
+  .search-wrapper .search-handoff-button:focus-within {
+    background: #0d1620 !important;
+    border: 1px solid #22384e !important;
+    border-radius: 999px !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+    color: #e6f1f7 !important;
+    max-width: 560px !important;
+    margin-inline: auto !important;
+  }
+
+  .search-wrapper .search-handoff-button:focus-within,
+  .search-wrapper input:focus {
+    border-color: #5cc8ff !important;
+    box-shadow: 0 0 0 3px rgba(92, 200, 255, 0.16), 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .search-wrapper .search-handoff-button .fake-textbox {
+    color: #9fc0d8 !important;
+  }
+
+  /* Accesos tipo tiles grandes y redondeados */
+  .top-sites-list {
+    gap: 12px !important;
+    justify-content: center !important;
+    margin-top: 26px !important;
+  }
+
+  .top-site-outer {
+    padding: 0 !important;
+  }
+
+  .top-site-outer .tile {
+    width: 92px !important;
+    height: 92px !important;
+    background: rgba(22, 39, 58, 0.86) !important;
+    border: 1px solid #23405a !important;
+    border-radius: 20px !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35) !important;
+    transition: transform 0.15s ease, border-color 0.15s ease !important;
+  }
+
+  .top-site-outer .tile:hover {
+    border-color: #5cc8ff !important;
+    transform: translateY(-2px) !important;
+  }
+
+  .top-site-outer .title,
+  .top-site-outer .title span {
+    color: #e6f1f7 !important;
+    font-weight: 500 !important;
+  }
+
+  .top-site-outer .context-menu-button {
+    background-color: rgba(13, 22, 32, 0.85) !important;
+    border-radius: 50% !important;
+  }
+
+  /* Tarjetas de secciones inferiores (si aparecen) */
+  .ds-card {
+    background: rgba(17, 28, 40, 0.82) !important;
+    border: 1px solid #23405a !important;
+    border-radius: 16px !important;
+    color: #e6f1f7 !important;
+  }
+}
+
+@-moz-document url("about:blank") {
+  html,
+  body {
+    background: #0b121a !important;
+  }
+}

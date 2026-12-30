@@ -42,10 +42,17 @@ fn load_ten_thousand_filters_and_query_fast() {
     for i in 0..50u32 {
         let idx = i * 157 % 8000;
         let url = format!("https://ads{idx}.tracker{idx}.example/pixel.js");
-        let d = engine.check_network(&Request::new(&url, Some("https://site.org/"), RequestType::Script));
+        let d = engine.check_network(&Request::new(
+            &url,
+            Some("https://site.org/"),
+            RequestType::Script,
+        ));
         assert!(d.blocked, "debió bloquear {url}");
         assert_eq!(d.matched.len(), 1);
-        assert_eq!(d.matched[0].text, format!("||ads{idx}.tracker{idx}.example^$third-party"));
+        assert_eq!(
+            d.matched[0].text,
+            format!("||ads{idx}.tracker{idx}.example^$third-party")
+        );
         // Mismo sitio (subdominio) como first-party: no bloquea.
         let own = format!("https://www.ads{idx}.tracker{idx}.example/");
         let d = engine.check_network(&Request::new(&url, Some(&own), RequestType::Script));
@@ -54,15 +61,27 @@ fn load_ten_thousand_filters_and_query_fast() {
     // 30 peticiones que no deben coincidir con nada.
     for i in 0..30u32 {
         let url = format!("https://no-match-{i}.invalid/asset-{i}.png");
-        let d = engine.check_network(&Request::new(&url, Some("https://site.org/"), RequestType::Image));
+        let d = engine.check_network(&Request::new(
+            &url,
+            Some("https://site.org/"),
+            RequestType::Image,
+        ));
         assert!(!d.blocked, "no debió bloquear {url}");
         assert!(d.matched.is_empty());
     }
     // Excepciones: safe42 no se bloquea como script pero sí como imagen.
     let safe = "https://safe42.example/app.js";
-    let d = engine.check_network(&Request::new(safe, Some("https://site.org/"), RequestType::Script));
+    let d = engine.check_network(&Request::new(
+        safe,
+        Some("https://site.org/"),
+        RequestType::Script,
+    ));
     assert!(!d.blocked && d.allowed);
-    let d = engine.check_network(&Request::new(safe, Some("https://site.org/"), RequestType::Image));
+    let d = engine.check_network(&Request::new(
+        safe,
+        Some("https://site.org/"),
+        RequestType::Image,
+    ));
     assert!(!d.blocked && !d.allowed);
     // 20 peticiones con $domain= correcto y otras 20 con dominio incorrecto.
     for i in 0..20u32 {
@@ -70,12 +89,16 @@ fn load_ten_thousand_filters_and_query_fast() {
         let url = format!("https://cdn{idx}.example/x.js");
         let good = format!("https://site{idx}.org/");
         let bad = format!("https://site{}.org/", (idx + 1) % 300);
-        assert!(engine
-            .check_network(&Request::new(&url, Some(&good), RequestType::Script))
-            .blocked);
-        assert!(!engine
-            .check_network(&Request::new(&url, Some(&bad), RequestType::Script))
-            .blocked);
+        assert!(
+            engine
+                .check_network(&Request::new(&url, Some(&good), RequestType::Script))
+                .blocked
+        );
+        assert!(
+            !engine
+                .check_network(&Request::new(&url, Some(&bad), RequestType::Script))
+                .blocked
+        );
     }
     // Cosmética: 1000 genéricos + 1 específico del dominio.
     let c = engine.cosmetic_for("https://site5.org/page");

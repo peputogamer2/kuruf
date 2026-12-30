@@ -178,8 +178,8 @@ impl ListStore {
                 "metadatos incoherentes: sha256/bytes no coinciden con el texto",
             ));
         }
-        let meta_json = serde_json::to_vec(meta)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let meta_json =
+            serde_json::to_vec(meta).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
         fs::create_dir_all(&self.dir)?;
 
@@ -380,7 +380,9 @@ mod tests {
             "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
         );
         assert_eq!(sha256_hex(b"abc").len(), 64);
-        assert!(sha256_hex(b"abc").chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(sha256_hex(b"abc")
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     }
 
     #[test]
@@ -508,7 +510,11 @@ mod tests {
         // Meta con id cambiado respecto al nombre del archivo.
         let mut other = snap.clone();
         other.meta.id = "otra".to_owned();
-        fs::write(dir.join("easyprivacy.json"), serde_json::to_vec(&other.meta).unwrap()).unwrap();
+        fs::write(
+            dir.join("easyprivacy.json"),
+            serde_json::to_vec(&other.meta).unwrap(),
+        )
+        .unwrap();
         assert!(store.snapshot("easyprivacy").is_none());
         assert!(store.metas().is_empty());
 
@@ -532,7 +538,11 @@ mod tests {
             text: String::new(),
         };
         fs::write(dir.join("binaria.txt"), [0xffu8, 0xfe, 0x00]).unwrap();
-        fs::write(dir.join("binaria.json"), serde_json::to_vec(&bad.meta).unwrap()).unwrap();
+        fs::write(
+            dir.join("binaria.json"),
+            serde_json::to_vec(&bad.meta).unwrap(),
+        )
+        .unwrap();
         assert!(store.snapshot("binaria").is_none());
         assert!(!store.cached_ids().iter().any(|i| i == "binaria"));
         let _ = fs::remove_dir_all(&dir);
@@ -562,12 +572,18 @@ mod tests {
         // sha256 incorrecto.
         let mut bad = snapshot("x", "hola");
         bad.meta.sha256 = sha256_hex(b"otra cosa");
-        assert_eq!(store.save(&bad).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(
+            store.save(&bad).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
 
         // bytes incorrectos.
         let mut bad = snapshot("x", "hola");
         bad.meta.bytes = 5;
-        assert_eq!(store.save(&bad).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(
+            store.save(&bad).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
 
         // id interno -> no se guarda en disco.
         let mut internal = snapshot(INTERNAL_ID, "falsa");
@@ -577,7 +593,10 @@ mod tests {
             io::ErrorKind::InvalidInput
         );
         assert!(store.snapshot(INTERNAL_ID).is_some());
-        assert_eq!(store.snapshot(INTERNAL_ID).unwrap().text, internal_list_text());
+        assert_eq!(
+            store.snapshot(INTERNAL_ID).unwrap().text,
+            internal_list_text()
+        );
         // remove del interno es no-op.
         store.remove(INTERNAL_ID).unwrap();
         assert!(store.snapshot(INTERNAL_ID).is_some());
@@ -604,12 +623,22 @@ mod tests {
         corrupt.meta.sha256 = sha256_hex(b"mala");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("corrupta.txt"), b"buena\n").unwrap();
-        fs::write(dir.join("corrupta.json"), serde_json::to_vec(&corrupt.meta).unwrap()).unwrap();
+        fs::write(
+            dir.join("corrupta.json"),
+            serde_json::to_vec(&corrupt.meta).unwrap(),
+        )
+        .unwrap();
 
         let ids = store.cached_ids();
-        assert_eq!(ids, vec!["alfa".to_owned(), "media".to_owned(), "zeta".to_owned()]);
+        assert_eq!(
+            ids,
+            vec!["alfa".to_owned(), "media".to_owned(), "zeta".to_owned()]
+        );
         let metas = store.metas();
-        assert_eq!(metas.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), vec!["alfa", "media", "zeta"]);
+        assert_eq!(
+            metas.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            vec!["alfa", "media", "zeta"]
+        );
         for m in &metas {
             assert_eq!(store.snapshot(&m.id).unwrap().meta, *m);
         }
@@ -636,7 +665,9 @@ mod tests {
         );
         fs::write(dir.join("legacy.json"), json).unwrap();
         fs::write(dir.join("legacy.txt"), text).unwrap();
-        let snap = store.snapshot("legacy").expect("meta sin etag/last_modified");
+        let snap = store
+            .snapshot("legacy")
+            .expect("meta sin etag/last_modified");
         assert_eq!(snap.meta.etag, None);
         assert_eq!(snap.meta.last_modified, None);
         assert_eq!(snap.text, text);

@@ -33,7 +33,9 @@ fn download_all_builtin_lists_live() {
         started.elapsed().as_secs_f64()
     );
     for id in &report.updated {
-        let snap = store.snapshot(id).expect("la lista recién guardada debe cargar");
+        let snap = store
+            .snapshot(id)
+            .expect("la lista recién guardada debe cargar");
         println!(
             "  OK  {id:<22} {:>9} bytes  sha256={}…  primeras líneas: {:?}",
             snap.meta.bytes,

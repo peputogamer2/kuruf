@@ -2,8 +2,7 @@
 //! Tests de `$removeparam` y de `apply_remove_params`.
 
 use kuruf_adblock::{
-    apply_remove_params, regex_is_valid, FilterEngine, MatchKind, RemoveParam, Request,
-    RequestType,
+    apply_remove_params, regex_is_valid, FilterEngine, MatchKind, RemoveParam, Request, RequestType,
 };
 
 fn rp(pattern: Option<&str>, is_regex: bool, except: bool) -> RemoveParam {
@@ -84,14 +83,20 @@ fn except_rules_protect_matching_params() {
         apply_remove_params("https://example.com/?a=1", &only_except),
         "https://example.com/?a=1"
     );
-    assert_eq!(apply_remove_params("https://example.com/?a=1", &[]), "https://example.com/?a=1");
+    assert_eq!(
+        apply_remove_params("https://example.com/?a=1", &[]),
+        "https://example.com/?a=1"
+    );
 }
 
 #[test]
 fn regex_rules_match_decoded_param_names() {
     let rules = [rp(Some("^utm_"), true, false)];
     assert_eq!(
-        apply_remove_params("https://example.com/?utm_source=a&utm_medium=b&id=1", &rules),
+        apply_remove_params(
+            "https://example.com/?utm_source=a&utm_medium=b&id=1",
+            &rules
+        ),
         "https://example.com/?id=1"
     );
     // Regex case-sensitive por defecto (como en la regex); (?i) la hace insensible.
@@ -157,7 +162,10 @@ fn urls_without_query_or_malformed_are_preserved() {
     );
     // Separadores vacíos se descartan al reconstruir.
     assert_eq!(
-        apply_remove_params("https://example.com/p?a=1&&b=2&", &[rp(Some("a"), false, false)]),
+        apply_remove_params(
+            "https://example.com/p?a=1&&b=2&",
+            &[rp(Some("a"), false, false)]
+        ),
         "https://example.com/p?b=2"
     );
 }
@@ -200,7 +208,11 @@ fn removeparam_filters_in_engine_do_not_block() {
     assert_eq!(regex_rule.pattern.as_deref(), Some("^utm_"));
     assert_eq!(regex_rule.raw, "/^utm_/");
     assert!(!regex_rule.except);
-    let blanket = d.remove_params.iter().find(|r| r.pattern.is_none()).unwrap();
+    let blanket = d
+        .remove_params
+        .iter()
+        .find(|r| r.pattern.is_none())
+        .unwrap();
     assert_eq!(blanket.raw, "");
     let exc = d.remove_params.iter().find(|r| r.except).unwrap();
     assert_eq!(exc.pattern.as_deref(), Some("utm_source"));
@@ -250,7 +262,10 @@ fn removeparam_regex_with_dollar_anchor_and_comma() {
     assert_eq!(d.remove_params[1].pattern.as_deref(), Some("^a,b$"));
     assert!(d.remove_params[1].is_regex);
     assert_eq!(
-        apply_remove_params("https://example.com/p?xutm_=1&a,b=2&keep=3", &d.remove_params),
+        apply_remove_params(
+            "https://example.com/p?xutm_=1&a,b=2&keep=3",
+            &d.remove_params
+        ),
         "https://example.com/p?keep=3"
     );
 }

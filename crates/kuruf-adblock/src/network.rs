@@ -6,9 +6,7 @@ use crate::dynamic::{DynamicAction, DynamicMatrix, DynamicType};
 use crate::parser::NetworkFilter;
 use crate::pattern::url_grams;
 use crate::util::{host_of, registrable_domain};
-use crate::{
-    MatchedFilter, MatchKind, NetworkDecision, RemoveParam, Request, RequestType,
-};
+use crate::{MatchKind, MatchedFilter, NetworkDecision, RemoveParam, Request, RequestType};
 use std::collections::HashMap;
 use std::sync::Arc;
 

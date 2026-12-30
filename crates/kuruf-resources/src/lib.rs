@@ -331,11 +331,14 @@ static NOOP_PNG: &[u8] = &[
     0xae, 0x42, 0x60, 0x82,
 ];
 
-static NOOP_HTML_BODY: &[u8] = b"<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>";
+static NOOP_HTML_BODY: &[u8] =
+    b"<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body></body></html>";
 static NOOP_JSON_BODY: &[u8] = b"{}";
 static NOOP_XML_BODY: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<noop/>";
-static NOOP_SVG_BODY: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>";
-static NOOP_VAST2_BODY: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VAST version=\"2.0\"/>";
+static NOOP_SVG_BODY: &[u8] =
+    b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>";
+static NOOP_VAST2_BODY: &[u8] =
+    b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VAST version=\"2.0\"/>";
 static NOOP_VMAP10_BODY: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<vmap:VMAP xmlns:vmap=\"http://www.iab.net/videosuite/vmap\" version=\"1.0\"/>";
 static EMPTY_BODY: &[u8] = b"";
 

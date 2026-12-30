@@ -91,11 +91,59 @@ fn weird_urls_never_panic() {
 #[test]
 fn garbage_lists_never_panic() {
     let fragments = [
-        "||", "@@", "*", "^", "|", "##", "#@#", "#?#", "#$#", "#%#", "##^", "##+js(", "+js(",
-        ")", ",", "$", "$$", "script", "domain=", "denyallow=", "csp=", "removeparam=",
-        "redirect=", "redirect-rule=", "badfilter", "/", "/a", "/[", "(", ")", "[", "]", "..",
-        "example.com", ".ad", ":", "\\", " ", "\t", "é", "日本", "\u{2028}", "~", "=", "!", "#",
-        "[Adblock Plus 2.0]", "\"", "'", "utm_source", "image", "third-party", "important",
+        "||",
+        "@@",
+        "*",
+        "^",
+        "|",
+        "##",
+        "#@#",
+        "#?#",
+        "#$#",
+        "#%#",
+        "##^",
+        "##+js(",
+        "+js(",
+        ")",
+        ",",
+        "$",
+        "$$",
+        "script",
+        "domain=",
+        "denyallow=",
+        "csp=",
+        "removeparam=",
+        "redirect=",
+        "redirect-rule=",
+        "badfilter",
+        "/",
+        "/a",
+        "/[",
+        "(",
+        ")",
+        "[",
+        "]",
+        "..",
+        "example.com",
+        ".ad",
+        ":",
+        "\\",
+        " ",
+        "\t",
+        "é",
+        "日本",
+        "\u{2028}",
+        "~",
+        "=",
+        "!",
+        "#",
+        "[Adblock Plus 2.0]",
+        "\"",
+        "'",
+        "utm_source",
+        "image",
+        "third-party",
+        "important",
     ];
     let mut rng = Lcg(0x1234_5678_9ABC_DEF0);
     let mut e = FilterEngine::new();
@@ -112,15 +160,27 @@ fn garbage_lists_never_panic() {
         // Algunas líneas con longitudes grandes.
         text.push_str(&"*".repeat(2000));
         text.push('\n');
-        text.push_str(&format!("||{}.example^$domain={}\n", "a".repeat(300), "b".repeat(300)));
+        text.push_str(&format!(
+            "||{}.example^$domain={}\n",
+            "a".repeat(300),
+            "b".repeat(300)
+        ));
         text.push_str("||x.example^$removeparam=/");
         text.push_str(&"(".repeat(50));
         text.push_str("/\n");
         let stats = e.add_filter_list(&format!("g{round}"), &text);
         let _ = stats;
         for url in WEIRD_URLS.iter().take(12) {
-            let _ = e.check_network(&Request::new(url, Some("https://example.com/"), RequestType::Script));
-            let _ = e.check_network(&Request::new("https://example.com/a?utm_source=1&b=2", Some(url), RequestType::Document));
+            let _ = e.check_network(&Request::new(
+                url,
+                Some("https://example.com/"),
+                RequestType::Script,
+            ));
+            let _ = e.check_network(&Request::new(
+                "https://example.com/a?utm_source=1&b=2",
+                Some(url),
+                RequestType::Document,
+            ));
             let _ = e.cosmetic_for(url);
         }
         let _ = e.check_network(&Request::new(
@@ -158,7 +218,11 @@ fn pathological_filters_do_not_blow_up() {
         None,
         RequestType::Script,
     ));
-    let _ = e.check_network(&Request::new("https://ex.com/^^^^^^^^^^^^^^^^^^^^", None, RequestType::Script));
+    let _ = e.check_network(&Request::new(
+        "https://ex.com/^^^^^^^^^^^^^^^^^^^^",
+        None,
+        RequestType::Script,
+    ));
     let _ = e.cosmetic_for("https://example.com/");
     assert!(
         start.elapsed().as_millis() < 1000,
@@ -180,9 +244,14 @@ fn large_list_with_many_comments_and_empty_lines() {
     let stats = e.add_filter_list("l", &text);
     assert_eq!(stats.network, 20);
     assert_eq!(stats.lines, 4020);
-    assert!(e
-        .check_network(&Request::new("https://ads.example.com/x", None, RequestType::Script))
-        .blocked);
+    assert!(
+        e.check_network(&Request::new(
+            "https://ads.example.com/x",
+            None,
+            RequestType::Script
+        ))
+        .blocked
+    );
 }
 
 #[test]
@@ -192,19 +261,32 @@ fn filters_can_be_reloaded_and_removed_repeatedly() {
         let list = format!("||ads{i}.example^\n##.ad-{i}\n@@||ok{i}.example^\n");
         let st = e.add_filter_list("same", &list);
         assert_eq!(st.network, 1);
-        assert!(e
-            .check_network(&Request::new(&format!("https://ads{i}.example/x"), None, RequestType::Script))
-            .blocked);
-        assert!(!e
-            .check_network(&Request::new(&format!("https://ads{}.example/x", (i + 19) % 20), None, RequestType::Script))
-            .blocked);
+        assert!(
+            e.check_network(&Request::new(
+                &format!("https://ads{i}.example/x"),
+                None,
+                RequestType::Script
+            ))
+            .blocked
+        );
+        assert!(
+            !e.check_network(&Request::new(
+                &format!("https://ads{}.example/x", (i + 19) % 20),
+                None,
+                RequestType::Script
+            ))
+            .blocked
+        );
         let c = e.cosmetic_for("https://site.test/");
         assert_eq!(c.hide_selectors, vec![format!(".ad-{i}")]);
     }
     assert!(e.remove_filter_list("same"));
     assert!(!e.remove_filter_list("same"));
     assert!(e.stats().network_filters == 0);
-    assert!(e.cosmetic_for("https://site.test/").hide_selectors.is_empty());
+    assert!(e
+        .cosmetic_for("https://site.test/")
+        .hide_selectors
+        .is_empty());
 }
 
 #[test]
@@ -217,7 +299,10 @@ fn serde_shapes_and_roundtrips() {
         serde_json::to_string(&RequestType::Subdocument).unwrap(),
         "\"subdocument\""
     );
-    assert_eq!(serde_json::to_string(&MatchKind::Block).unwrap(), "\"block\"");
+    assert_eq!(
+        serde_json::to_string(&MatchKind::Block).unwrap(),
+        "\"block\""
+    );
     assert_eq!(
         serde_json::to_string(&MatchKind::DynamicBlock).unwrap(),
         "\"dynamic-block\""
@@ -302,7 +387,11 @@ fn concurrency_stress_with_rebuilds_and_dynamic_writes() {
             for i in 0..100 {
                 let idx = (i * 31 + t * 7) % 1000;
                 let url = format!("https://ads{idx}.example/x.js");
-                let d = eng.check_network(&Request::new(&url, Some("https://page.test/"), RequestType::Script));
+                let d = eng.check_network(&Request::new(
+                    &url,
+                    Some("https://page.test/"),
+                    RequestType::Script,
+                ));
                 assert!(d.blocked, "no bloqueado {url}");
                 let c = eng.cosmetic_for("https://page.test/");
                 assert_eq!(c.hide_selectors.len(), 1000);
@@ -317,7 +406,11 @@ fn concurrency_stress_with_rebuilds_and_dynamic_writes() {
                     from: None,
                     to: Some("ads5.example".into()),
                     kind: DynamicType::Script,
-                    action: if i % 2 == 0 { DynamicAction::Allow } else { DynamicAction::Block },
+                    action: if i % 2 == 0 {
+                        DynamicAction::Allow
+                    } else {
+                        DynamicAction::Block
+                    },
                 };
                 eng.set_dynamic_rule(rule.clone());
                 let _ = eng.check_network(&Request::new(

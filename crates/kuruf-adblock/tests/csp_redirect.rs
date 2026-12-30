@@ -38,7 +38,10 @@ fn csp_filters_accumulate_and_do_not_block() {
         ]
     );
     assert_eq!(
-        d.matched.iter().filter(|m| m.kind == MatchKind::Csp).count(),
+        d.matched
+            .iter()
+            .filter(|m| m.kind == MatchKind::Csp)
+            .count(),
         2
     );
     // Subdocumento: también aplica.
@@ -59,12 +62,20 @@ fn csp_filters_accumulate_and_do_not_block() {
     // $domain= en filtro csp usa el documento origen.
     let e2 = engine_with("||cdn.com^$csp=script-src 'none',domain=example.com");
     assert_eq!(
-        e2.check_network(&req("https://cdn.com/frame", Some("https://example.com/"), RequestType::Subdocument))
-            .csp,
+        e2.check_network(&req(
+            "https://cdn.com/frame",
+            Some("https://example.com/"),
+            RequestType::Subdocument
+        ))
+        .csp,
         vec!["script-src 'none'".to_string()]
     );
     assert!(e2
-        .check_network(&req("https://cdn.com/frame", Some("https://other.com/"), RequestType::Subdocument))
+        .check_network(&req(
+            "https://cdn.com/frame",
+            Some("https://other.com/"),
+            RequestType::Subdocument
+        ))
         .csp
         .is_empty());
 }
@@ -77,11 +88,19 @@ fn csp_exceptions_remove_values_or_all() {
          @@||example.com/ok^$csp=default-src 'none'\n",
     );
     // La excepción concreta (patrón más específico) elimina sólo ese valor.
-    let d = e.check_network(&req("https://example.com/ok/page", None, RequestType::Document));
+    let d = e.check_network(&req(
+        "https://example.com/ok/page",
+        None,
+        RequestType::Document,
+    ));
     assert_eq!(d.csp, vec!["script-src 'self'".to_string()]);
     assert!(!d.blocked);
     // En otra ruta no aplica la excepción.
-    let d2 = e.check_network(&req("https://example.com/other", None, RequestType::Document));
+    let d2 = e.check_network(&req(
+        "https://example.com/other",
+        None,
+        RequestType::Document,
+    ));
     assert_eq!(d2.csp.len(), 2);
 
     // Excepción $csp sin valor: elimina todos los valores.
@@ -90,10 +109,17 @@ fn csp_exceptions_remove_values_or_all() {
          ||example.com^$csp=style-src 'none'\n\
          @@||example.com^$csp\n",
     );
-    let d = e2.check_network(&req("https://example.com/page", None, RequestType::Document));
+    let d = e2.check_network(&req(
+        "https://example.com/page",
+        None,
+        RequestType::Document,
+    ));
     assert!(d.csp.is_empty());
     assert!(!d.blocked);
-    assert!(d.matched.iter().any(|m| m.kind == MatchKind::Allow && m.text.contains("$csp")));
+    assert!(d
+        .matched
+        .iter()
+        .any(|m| m.kind == MatchKind::Allow && m.text.contains("$csp")));
 
     // Excepción $csp sin valor sólo para un subdominio concreto.
     let e3 = engine_with(
@@ -101,13 +127,21 @@ fn csp_exceptions_remove_values_or_all() {
          @@||safe.example.com^$csp\n",
     );
     assert!(e3
-        .check_network(&req("https://safe.example.com/x", None, RequestType::Document))
+        .check_network(&req(
+            "https://safe.example.com/x",
+            None,
+            RequestType::Document
+        ))
         .csp
         .is_empty());
     assert_eq!(
-        e3.check_network(&req("https://www.example.com/x", None, RequestType::Document))
-            .csp
-            .len(),
+        e3.check_network(&req(
+            "https://www.example.com/x",
+            None,
+            RequestType::Document
+        ))
+        .csp
+        .len(),
         1
     );
 }
@@ -130,22 +164,38 @@ fn redirect_blocks_and_sets_token() {
          ||empty.example.com^$empty\n\
          ||unknown.example.com^$redirect=mi-recurso-desconocido\n",
     );
-    let d = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noopjs"));
     assert!(d.matched.iter().any(|m| m.kind == MatchKind::Redirect));
     // Sólo script: como imagen no aplica.
-    let img = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Image));
+    let img = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Image,
+    ));
     assert!(!img.blocked);
     assert!(img.redirect.is_none());
 
     // $empty equivale a redirect=noop.txt.
-    let d = e.check_network(&req("https://empty.example.com/x", None, RequestType::Other));
+    let d = e.check_network(&req(
+        "https://empty.example.com/x",
+        None,
+        RequestType::Other,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noop.txt"));
 
     // El token no se resuelve en el motor.
-    let d = e.check_network(&req("https://unknown.example.com/x", None, RequestType::Other));
+    let d = e.check_network(&req(
+        "https://unknown.example.com/x",
+        None,
+        RequestType::Other,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("mi-recurso-desconocido"));
 }
@@ -153,7 +203,11 @@ fn redirect_blocks_and_sets_token() {
 #[test]
 fn redirect_rule_alone_does_not_block_nor_redirect() {
     let e = engine_with("||ads.example.com/ad.js$script,redirect-rule=noopjs\n");
-    let d = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(!d.blocked);
     assert!(!d.allowed);
     assert!(d.redirect.is_none());
@@ -166,7 +220,11 @@ fn redirect_rule_applies_only_when_blocked_by_another_filter() {
         "||ads.example.com^$script\n\
          ||ads.example.com/ad.js$redirect-rule=noopjs\n",
     );
-    let d = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noopjs"));
     assert!(d.matched.iter().any(|m| m.kind == MatchKind::Block));
@@ -175,11 +233,19 @@ fn redirect_rule_applies_only_when_blocked_by_another_filter() {
         .iter()
         .any(|m| m.kind == MatchKind::Redirect && m.text.contains("redirect-rule")));
     // La URL que no casa con el redirect-rule se bloquea sin token.
-    let d2 = e.check_network(&req("https://ads.example.com/other.js", None, RequestType::Script));
+    let d2 = e.check_network(&req(
+        "https://ads.example.com/other.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(d2.blocked);
     assert!(d2.redirect.is_none());
     // Un tipo distinto no se bloquea.
-    let d3 = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Image));
+    let d3 = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Image,
+    ));
     assert!(!d3.blocked);
     assert!(d3.redirect.is_none());
 }
@@ -190,7 +256,11 @@ fn redirect_filter_token_wins_over_redirect_rule() {
         "||ads.example.com/ad.js$redirect=noop.txt\n\
          ||ads.example.com/ad.js$redirect-rule=noopjs\n",
     );
-    let d = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noop.txt"));
 
@@ -201,11 +271,19 @@ fn redirect_filter_token_wins_over_redirect_rule() {
          ||ads.example.com/ad.js$redirect-rule=noopjs,script,domain=other.org\n\
          ||ads.example.com^$script\n",
     );
-    let d = e2.check_network(&req("https://ads.example.com/ad.js", Some("https://other.org/"), RequestType::Script));
+    let d = e2.check_network(&req(
+        "https://ads.example.com/ad.js",
+        Some("https://other.org/"),
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noopjs"));
     // En example.com el $redirect sí casa y su token tiene prioridad.
-    let d2 = e2.check_network(&req("https://ads.example.com/ad.js", Some("https://example.com/"), RequestType::Script));
+    let d2 = e2.check_network(&req(
+        "https://ads.example.com/ad.js",
+        Some("https://example.com/"),
+        RequestType::Script,
+    ));
     assert!(d2.blocked);
     assert_eq!(d2.redirect.as_deref(), Some("noop.txt"));
 }
@@ -216,7 +294,11 @@ fn exception_cancels_block_and_redirect() {
         "||ads.example.com/ad.js$redirect=noopjs\n\
          @@||ads.example.com/ad.js$script\n",
     );
-    let d = e.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(!d.blocked);
     assert!(d.allowed);
     assert!(d.redirect.is_none());
@@ -229,7 +311,11 @@ fn exception_cancels_block_and_redirect() {
          ||ads.example.com/ad.js$redirect-rule=noopjs\n\
          @@||ads.example.com^$script\n",
     );
-    let d = e2.check_network(&req("https://ads.example.com/ad.js", None, RequestType::Script));
+    let d = e2.check_network(&req(
+        "https://ads.example.com/ad.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(!d.blocked);
     assert!(d.allowed);
     assert!(d.redirect.is_none());
@@ -241,7 +327,11 @@ fn important_block_with_redirect_beats_exception() {
         "||ads.example.com^$important,redirect=noopjs\n\
          @@||ads.example.com^\n",
     );
-    let d = e.check_network(&req("https://ads.example.com/a.js", None, RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/a.js",
+        None,
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert_eq!(d.redirect.as_deref(), Some("noopjs"));
 }
@@ -255,7 +345,11 @@ fn dynamic_block_enables_redirect_rule_and_dynamic_allow_cancels_redirect() {
         kind: DynamicType::Script,
         action: DynamicAction::Block,
     });
-    let d = e.check_network(&req("https://ads.example.com/ad.js", Some("https://site.org/"), RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        Some("https://site.org/"),
+        RequestType::Script,
+    ));
     assert!(d.blocked);
     assert!(d.matched.iter().any(|m| m.kind == MatchKind::DynamicBlock));
     assert_eq!(d.redirect.as_deref(), Some("noopjs"));
@@ -266,7 +360,11 @@ fn dynamic_block_enables_redirect_rule_and_dynamic_allow_cancels_redirect() {
         kind: DynamicType::Script,
         action: DynamicAction::Allow,
     });
-    let d = e.check_network(&req("https://ads.example.com/ad.js", Some("https://site.org/"), RequestType::Script));
+    let d = e.check_network(&req(
+        "https://ads.example.com/ad.js",
+        Some("https://site.org/"),
+        RequestType::Script,
+    ));
     assert!(!d.blocked);
     assert!(d.allowed);
     assert!(d.redirect.is_none());

@@ -3,8 +3,7 @@
 //! (validada con `node --check` si Node está disponible) y recursos neutered.
 
 use kuruf_resources::{
-    canonical_scriptlet, has_scriptlet, redirect, redirects, scriptlet_js, scriptlets,
-    ResourceKind,
+    canonical_scriptlet, has_scriptlet, redirect, redirects, scriptlet_js, scriptlets, ResourceKind,
 };
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -138,7 +137,11 @@ fn contract_aliases_map_to_expected_canonical_names() {
         ("window.open-defuser.js", "prevent-window-open"),
     ];
     for (alias, canonical) in cases {
-        assert_eq!(canonical_scriptlet(alias), Some(*canonical), "alias {alias}");
+        assert_eq!(
+            canonical_scriptlet(alias),
+            Some(*canonical),
+            "alias {alias}"
+        );
     }
 }
 
@@ -186,16 +189,8 @@ fn every_scriptlet_generates_valid_js_for_node() {
     let arg_sets: &[&[&str]] = &[
         &[],
         &["foo.bar", "true"],
-        &[
-            "document.currentScript",
-            "/ads|sponsor/i",
-            "asFunction",
-        ],
-        &[
-            "div.ad",
-            "has-text(\"x\") \\, y",
-            "</script>\u{2028}\"'\\",
-        ],
+        &["document.currentScript", "/ads|sponsor/i", "asFunction"],
+        &["div.ad", "has-text(\"x\") \\, y", "</script>\u{2028}\"'\\"],
         &["*", "1000"],
     ];
     // Se concatenan todos los IIFE generados (son expresiones independientes)
@@ -235,7 +230,10 @@ fn redirects_catalog_is_complete() {
         ("noop-vmap1.0.xml", "application/xml"),
     ];
     for (name, mime) in expected {
-        let res = all.iter().find(|r| r.name == name).unwrap_or_else(|| panic!("falta {name}"));
+        let res = all
+            .iter()
+            .find(|r| r.name == name)
+            .unwrap_or_else(|| panic!("falta {name}"));
         assert_eq!(res.mime, mime, "mime de {name}");
         assert_eq!(redirect(name).map(|r| r.name), Some(name));
         for alias in res.aliases {
@@ -252,11 +250,16 @@ fn redirects_catalog_is_complete() {
 
 #[test]
 fn redirect_resolves_ubo_aliases() {
-    assert_eq!(redirect("google-analytics_analytics.js").unwrap().name, "noopjs");
+    assert_eq!(
+        redirect("google-analytics_analytics.js").unwrap().name,
+        "noopjs"
+    );
     assert_eq!(redirect("googletagservices_gpt.js").unwrap().name, "noopjs");
     assert_eq!(redirect("googletagmanager_gtm.js").unwrap().name, "noopjs");
     assert_eq!(
-        redirect("amazon-adsystem.com/aax2/amzn_ads.js").unwrap().name,
+        redirect("amazon-adsystem.com/aax2/amzn_ads.js")
+            .unwrap()
+            .name,
         "noopjs"
     );
     assert_eq!(redirect("noopframe").unwrap().name, "noop.html");
@@ -313,10 +316,7 @@ fn gif_resource_is_valid_gif89a() {
 #[test]
 fn png_resource_is_valid_png_1x1() {
     let png = redirect("noop.png").unwrap().body;
-    assert_eq!(
-        &png[..8],
-        &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-    );
+    assert_eq!(&png[..8], &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
     // IHDR: longitud 13, tipo "IHDR", ancho 1, alto 1, bit depth 8, color type 6 (RGBA).
     assert_eq!(&png[8..12], &[0, 0, 0, 13]);
     assert_eq!(&png[12..16], b"IHDR");

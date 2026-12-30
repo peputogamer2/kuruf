@@ -5,15 +5,15 @@
 //! gestionar listas de filtros y la configuración, y lanzar el proxy local.
 
 use std::fs;
+use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::{Args, Parser, Subcommand};
 use kuruf_config::Config;
 use kuruf_engine::{RequestType, Shield, ShieldRequest, ShieldVerdict, VerdictAction};
-use kuruf_lists::{
-    update_lists, Catalog, Fetcher, ListStore, UpdateReport, INTERNAL_ID,
-};
+use kuruf_lists::{update_lists, Catalog, Fetcher, ListStore, UpdateReport, INTERNAL_ID};
 
 const ABOUT: &str = "Kürüf — navegación privada, rápida y ligera. El viento no deja rastro.";
 
@@ -38,8 +38,29 @@ enum Command {
     Lists(ListsArgs),
     /// Muestra, crea o valida la configuración
     Config(ConfigArgs),
+    /// Lanza el proxy local HTTP/HTTPS (MITM) que aplica el escudo Kürüf
+    Proxy(ProxyArgs),
     /// Muestra la versión y la licencia
     Version,
+}
+
+#[derive(Args, Debug)]
+struct ProxyArgs {
+    /// Dirección local donde escuchar (por defecto, la de la config: 127.0.0.1:8787)
+    #[arg(long, value_name = "ADDR")]
+    listen: Option<String>,
+
+    /// No inyectar CSS cosmético en las páginas
+    #[arg(long)]
+    no_cosmetics: bool,
+
+    /// No inyectar JS de página (scriptlets / procedurales / hardening)
+    #[arg(long)]
+    no_scriptlets: bool,
+
+    /// Directorio del CA local (por defecto: <data_dir>/ca)
+    #[arg(long, value_name = "DIR")]
+    ca_dir: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
@@ -729,12 +750,84 @@ fn cmd_config(cli_config: &Option<PathBuf>, args: ConfigArgs) -> Result<(), Stri
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// proxy
+// ---------------------------------------------------------------------------
+
+fn cmd_proxy(cli_config: &Option<PathBuf>, args: ProxyArgs) -> Result<(), String> {
+    let cfg = load_config(cli_config)?;
+    let addr_str = args
+        .listen
+        .clone()
+        .unwrap_or_else(|| cfg.proxy.listen.clone());
+    let listen: SocketAddr = addr_str
+        .parse()
+        .map_err(|_| format!("dirección inválida para --listen: '{addr_str}'"))?;
+    let ca_dir = args.ca_dir.clone().unwrap_or_else(|| cfg.ca_dir());
+
+    let (lists, missing) = load_cached_lists(&cfg);
+    if !missing.is_empty() {
+        eprintln!(
+            "aviso: listas sin caché (se ignoran): {}. Ejecuta `kuruf lists update`.",
+            missing.join(", ")
+        );
+    }
+    let shield = Shield::from_config_with_internal(&cfg, &lists);
+    let engine_stats = shield.engine_stats();
+    let ca = kuruf_proxy::ensure_ca(&ca_dir).map_err(|e| e.to_string())?;
+
+    let inject_cosmetics = cfg.proxy.inject_cosmetics && !args.no_cosmetics;
+    let inject_scriptlets = cfg.proxy.inject_scriptlets && !args.no_scriptlets;
+
+    println!("Kürüf proxy escuchando en http://{listen} (HTTP + HTTPS MITM)");
+    println!(
+        "  listas cargadas: {} ({} filtros de red, {} cosméticos, {} reglas dinámicas)",
+        engine_stats.lists.len(),
+        engine_stats.network_filters,
+        engine_stats.cosmetic_filters,
+        engine_stats.dynamic_rules
+    );
+    println!(
+        "  inyección: CSS={}  JS={}  privacidad={}",
+        inject_cosmetics, inject_scriptlets, cfg.privacy.enabled
+    );
+    println!("  CA local: {}", ca.cert_path.display());
+    println!(
+        "  SPKI (para --ignore-certificate-errors-spki-list): {}",
+        ca.spki_sha256_base64
+    );
+    println!();
+    println!("Para usar Chromium/Chrome/Edge con Kürüf:");
+    println!(
+        "  chrome --proxy-server=\"http://{listen}\" --user-data-dir=\"%TEMP%\\kuruf-profile\" \\"
+    );
+    println!(
+        "         --ignore-certificate-errors-spki-list=\"{}\"",
+        ca.spki_sha256_base64
+    );
+    println!(
+        "  (o instala el CA: certutil -user -addstore Root \"{}\")",
+        ca.cert_path.display()
+    );
+    println!("Pulsa Ctrl+C para detener el proxy.");
+
+    let options = kuruf_proxy::ProxyOptions {
+        listen,
+        inject_cosmetics,
+        inject_scriptlets,
+        ca_dir,
+    };
+    kuruf_proxy::run(Arc::new(shield), options).map_err(|e| e.to_string())
+}
+
 fn print_version() {
     println!(
         "Kürüf {} — «El viento no deja rastro»",
         kuruf_engine::VERSION
     );
-    println!("Navegador privado, rápido y ligero: Chromium des-Googlificado + escudo propio en Rust.");
+    println!(
+        "Navegador privado, rápido y ligero: Chromium des-Googlificado + escudo propio en Rust."
+    );
     println!("Licencia: GPL-3.0-or-later. Sin telemetría, sin Google, sin rastreo.");
 }
 
@@ -745,6 +838,7 @@ fn main() {
         Command::Cosmetic(args) => cmd_cosmetic(&cli.config, args),
         Command::Lists(args) => cmd_lists(&cli.config, args),
         Command::Config(args) => cmd_config(&cli.config, args),
+        Command::Proxy(args) => cmd_proxy(&cli.config, args),
         Command::Version => {
             print_version();
             Ok(())

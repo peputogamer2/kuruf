@@ -101,7 +101,10 @@ fn defaults_complete() {
     assert!(cfg.privacy.strip_tracking_params);
     assert!(cfg.privacy.extra_params.is_empty());
     assert!(cfg.privacy.allow_params.is_empty());
-    assert_eq!(cfg.privacy.referrer_policy, ReferrerPolicy::CrossOriginStrict);
+    assert_eq!(
+        cfg.privacy.referrer_policy,
+        ReferrerPolicy::CrossOriginStrict
+    );
     assert!(cfg.privacy.send_gpc);
     assert!(!cfg.privacy.send_dnt);
     assert_eq!(cfg.privacy.client_hints, ClientHintsMode::Minimize);
@@ -331,9 +334,10 @@ fn privacy_enum_kebab_case_values() {
         let text = format!("[privacy]\nreferrer_policy = \"{raw}\"");
         let cfg = Config::from_toml_str(&text).expect("referrer policy válida");
         assert_eq!(cfg.privacy.referrer_policy, expected);
-        assert!(cfg.to_toml_string().expect("ser").contains(&format!(
-            "referrer_policy = \"{raw}\""
-        )));
+        assert!(cfg
+            .to_toml_string()
+            .expect("ser")
+            .contains(&format!("referrer_policy = \"{raw}\"")));
     }
     let cases = [
         ("allow", ClientHintsMode::Allow),
@@ -344,9 +348,10 @@ fn privacy_enum_kebab_case_values() {
         let text = format!("[privacy]\nclient_hints = \"{raw}\"");
         let cfg = Config::from_toml_str(&text).expect("client hints válido");
         assert_eq!(cfg.privacy.client_hints, expected);
-        assert!(cfg.to_toml_string().expect("ser").contains(&format!(
-            "client_hints = \"{raw}\""
-        )));
+        assert!(cfg
+            .to_toml_string()
+            .expect("ser")
+            .contains(&format!("client_hints = \"{raw}\"")));
     }
 }
 
@@ -439,7 +444,12 @@ fn save_twice_overwrites_and_cleans_temp_files() {
     assert!(text.contains("127.0.0.1:9000"));
     let entries: Vec<String> = std::fs::read_dir(tmp.path())
         .expect("listar")
-        .map(|e| e.expect("entrada").file_name().to_string_lossy().into_owned())
+        .map(|e| {
+            e.expect("entrada")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     assert_eq!(entries, vec!["config.toml".to_string()]);
 }
@@ -476,7 +486,10 @@ fn validate_interval_clamps_to_range() {
         let warnings = cfg.validate().expect_err("debe avisar");
         assert_eq!(cfg.lists.update_interval_hours, expected);
         assert_eq!(warnings.len(), 1);
-        assert!(warnings[0].contains("update_interval_hours"), "{warnings:?}");
+        assert!(
+            warnings[0].contains("update_interval_hours"),
+            "{warnings:?}"
+        );
     }
     for valid in [1u32, 24, 720] {
         let mut cfg = Config::default();
@@ -524,7 +537,12 @@ fn validate_locale() {
 
 #[test]
 fn validate_proxy_listen() {
-    for valid in ["127.0.0.1:8787", "0.0.0.0:1", "[::1]:8080", "192.168.1.10:65535"] {
+    for valid in [
+        "127.0.0.1:8787",
+        "0.0.0.0:1",
+        "[::1]:8080",
+        "192.168.1.10:65535",
+    ] {
         let mut cfg = Config::default();
         cfg.proxy.listen = valid.to_string();
         assert_eq!(cfg.validate(), Ok(()), "{valid}");
@@ -564,7 +582,11 @@ fn validate_lists_enabled_dedupes_and_cleans() {
     let warnings = cfg.validate().expect_err("hay correcciones");
     assert_eq!(
         cfg.lists.enabled,
-        vec!["easylist".to_string(), "pgl".to_string(), "urlhaus".to_string()]
+        vec![
+            "easylist".to_string(),
+            "pgl".to_string(),
+            "urlhaus".to_string()
+        ]
     );
     // Un aviso por: recortes (1: " pgl "), vacíos (3), duplicados (3).
     assert_eq!(warnings.len(), 3, "{warnings:?}");

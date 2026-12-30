@@ -277,7 +277,10 @@ mod tests {
         let f = Fetcher::new();
         assert_eq!(f.timeout_secs, 30);
         assert_eq!(f.max_bytes, 16 * 1024 * 1024);
-        assert_eq!(f.user_agent, "Kuruf/0.1 (+https://github.com/peputogamer2/kuruf)");
+        assert_eq!(
+            f.user_agent,
+            "Kuruf/0.1 (+https://github.com/peputogamer2/kuruf)"
+        );
         let d = Fetcher::default();
         assert_eq!(d.timeout_secs, f.timeout_secs);
         assert_eq!(d.max_bytes, f.max_bytes);
@@ -314,19 +317,28 @@ mod tests {
         let body = "[Adblock Plus 2.0]\n||ads.example^\n";
         let server = TestServer::start(vec![response(
             "200 OK",
-            &[("Content-Type", "text/plain; charset=utf-8"), ("Content-Length", &body.len().to_string())],
+            &[
+                ("Content-Type", "text/plain; charset=utf-8"),
+                ("Content-Length", &body.len().to_string()),
+            ],
             body.as_bytes(),
         )]);
-        let text = Fetcher::new().fetch_text(&server.url("/filtros.txt")).expect("200");
+        let text = Fetcher::new()
+            .fetch_text(&server.url("/filtros.txt"))
+            .expect("200");
         assert_eq!(text, body);
         let requests = server.requests();
         server.join();
         assert_eq!(requests.len(), 1);
         let head = String::from_utf8_lossy(&requests[0]);
-        assert!(head.starts_with("GET /filtros.txt HTTP/1.1\r\n"), "petición: {head}");
+        assert!(
+            head.starts_with("GET /filtros.txt HTTP/1.1\r\n"),
+            "petición: {head}"
+        );
         assert!(
             head.contains("user-agent: Kuruf/0.1 (+https://github.com/peputogamer2/kuruf)\r\n")
-                || head.contains("User-Agent: Kuruf/0.1 (+https://github.com/peputogamer2/kuruf)\r\n"),
+                || head
+                    .contains("User-Agent: Kuruf/0.1 (+https://github.com/peputogamer2/kuruf)\r\n"),
             "cabeceras: {head}"
         );
     }
@@ -342,7 +354,10 @@ mod tests {
         let requests = server.requests();
         server.join();
         let head = String::from_utf8_lossy(&requests[0]).to_ascii_lowercase();
-        assert!(head.contains("user-agent: agenteprueba/9.9\r\n"), "cabeceras: {head}");
+        assert!(
+            head.contains("user-agent: agenteprueba/9.9\r\n"),
+            "cabeceras: {head}"
+        );
     }
 
     #[test]
@@ -382,7 +397,9 @@ mod tests {
             &[("Content-Length", "100")],
             &body,
         )]);
-        let err = small_fetcher(50).fetch_text(&server.url("/grande")).expect_err("debe fallar");
+        let err = small_fetcher(50)
+            .fetch_text(&server.url("/grande"))
+            .expect_err("debe fallar");
         assert!(matches!(err, FetchError::TooLarge(50)), "llegó {err:?}");
         server.join();
     }
@@ -394,9 +411,13 @@ mod tests {
             response("200 OK", &[("Content-Length", "64")], &body),
             response("200 OK", &[("Content-Length", "64")], &body),
         ]);
-        let ok = small_fetcher(64).fetch_text(&server.url("/justo")).expect("cabe justo");
+        let ok = small_fetcher(64)
+            .fetch_text(&server.url("/justo"))
+            .expect("cabe justo");
         assert_eq!(ok.len(), 64);
-        let err = small_fetcher(63).fetch_text(&server.url("/uno-mas")).expect_err("no cabe");
+        let err = small_fetcher(63)
+            .fetch_text(&server.url("/uno-mas"))
+            .expect_err("no cabe");
         assert!(matches!(err, FetchError::TooLarge(63)), "llegó {err:?}");
         server.join();
     }
@@ -415,7 +436,10 @@ mod tests {
         let err = small_fetcher(100)
             .fetch_text(&server.url("/miente-truncado"))
             .expect_err("cuerpo truncado");
-        assert!(matches!(err, FetchError::Io(_)), "se esperaba Io, llegó {err:?}");
+        assert!(
+            matches!(err, FetchError::Io(_)),
+            "se esperaba Io, llegó {err:?}"
+        );
         let err = small_fetcher(50)
             .fetch_text(&server.url("/miente-demasiado"))
             .expect_err("supera el límite");
@@ -430,7 +454,9 @@ mod tests {
         let mut raw = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\n".to_vec();
         raw.extend_from_slice(&[b'x'; 100]);
         let server = TestServer::start(vec![raw]);
-        let text = small_fetcher(50).fetch_text(&server.url("/miente-pequeno")).expect("solo 5 bytes");
+        let text = small_fetcher(50)
+            .fetch_text(&server.url("/miente-pequeno"))
+            .expect("solo 5 bytes");
         assert_eq!(text, "xxxxx");
         server.join();
     }
@@ -444,7 +470,9 @@ mod tests {
             response("200 OK", &[], &big),
         ]);
         assert_eq!(
-            small_fetcher(10).fetch_text(&server.url("/cabe")).expect("cabe justo"),
+            small_fetcher(10)
+                .fetch_text(&server.url("/cabe"))
+                .expect("cabe justo"),
             "0123456789"
         );
         let err = small_fetcher(100)
@@ -469,7 +497,10 @@ mod tests {
         );
         let server = TestServer::start(vec![first, second]);
         let fetcher = small_fetcher(body.len());
-        assert_eq!(fetcher.fetch_text(&server.url("/chunked")).unwrap(), "hola mundo");
+        assert_eq!(
+            fetcher.fetch_text(&server.url("/chunked")).unwrap(),
+            "hola mundo"
+        );
         let err = small_fetcher(body.len() - 1)
             .fetch_text(&server.url("/chunked"))
             .expect_err("debe superar el límite");
@@ -484,11 +515,22 @@ mod tests {
         let mut invalid = b"hola".to_vec();
         invalid.extend_from_slice(&[0xFF, 0xFE]);
         let server = TestServer::start(vec![
-            response("200 OK", &[("Content-Length", &with_bom.len().to_string())], &with_bom),
-            response("200 OK", &[("Content-Length", &invalid.len().to_string())], &invalid),
+            response(
+                "200 OK",
+                &[("Content-Length", &with_bom.len().to_string())],
+                &with_bom,
+            ),
+            response(
+                "200 OK",
+                &[("Content-Length", &invalid.len().to_string())],
+                &invalid,
+            ),
         ]);
         let fetcher = Fetcher::new();
-        assert_eq!(fetcher.fetch_text(&server.url("/bom")).unwrap(), "[Adblock Plus 2.0]\n");
+        assert_eq!(
+            fetcher.fetch_text(&server.url("/bom")).unwrap(),
+            "[Adblock Plus 2.0]\n"
+        );
         let lossy = fetcher.fetch_text(&server.url("/binario")).unwrap();
         assert_eq!(lossy, "hola\u{FFFD}\u{FFFD}");
         server.join();
@@ -500,8 +542,16 @@ mod tests {
             response("200 OK", &[("Content-Length", "0")], b""),
             response("200 OK", &[("Content-Length", "0")], b""),
         ]);
-        assert_eq!(Fetcher::new().fetch_text(&server.url("/vacio")).unwrap(), "");
-        assert_eq!(small_fetcher(0).fetch_text(&server.url("/vacio-cero")).unwrap(), "");
+        assert_eq!(
+            Fetcher::new().fetch_text(&server.url("/vacio")).unwrap(),
+            ""
+        );
+        assert_eq!(
+            small_fetcher(0)
+                .fetch_text(&server.url("/vacio-cero"))
+                .unwrap(),
+            ""
+        );
         server.join();
     }
 
@@ -543,7 +593,10 @@ mod tests {
             matches!(result, Err(FetchError::Network(_)) | Err(FetchError::Io(_))),
             "se esperaba error de timeout, llegó {result:?}"
         );
-        assert!(elapsed < Duration::from_millis(2900), "tardó demasiado: {elapsed:?}");
+        assert!(
+            elapsed < Duration::from_millis(2900),
+            "tardó demasiado: {elapsed:?}"
+        );
     }
 
     #[test]

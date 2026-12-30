@@ -1,0 +1,364 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Kürüf — Nueva pestaña</title>
+  <style>
+    :root {
+      --bg: #0b121a;
+      --surface: #111c28;
+      --surface-2: #1a2735;
+      --field: #0d1620;
+      --border: #22384e;
+      --accent: #5cc8ff;
+      --accent-soft: #7fc7ee;
+      --text: #e6f1f7;
+      --muted: #8fb3cc;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 11vh 20px 190px;
+      background:
+        radial-gradient(700px 420px at 18% 8%, rgba(92, 200, 255, 0.22), transparent 62%),
+        radial-gradient(760px 460px at 84% 12%, rgba(124, 108, 255, 0.20), transparent 62%),
+        radial-gradient(820px 520px at 50% 108%, rgba(255, 150, 110, 0.14), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    main {
+      width: min(760px, 100%);
+      text-align: center;
+    }
+    .brand {
+      margin: 0;
+      font-size: clamp(50px, 8.5vw, 78px);
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #eaf6fd;
+      text-shadow: 0 0 38px rgba(92, 200, 255, 0.38);
+    }
+    .tagline {
+      margin: 6px 0 28px;
+      color: var(--accent-soft);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.6px;
+    }
+    form.search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 580px;
+      margin: 0 auto;
+      background: var(--field);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 8px 7px 18px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    form.search:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(92, 200, 255, 0.16), 0 14px 40px rgba(0, 0, 0, 0.38);
+    }
+    form.search svg {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      color: var(--muted);
+    }
+    form.search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 16.5px;
+      padding: 9px 4px;
+    }
+    form.search input::placeholder { color: var(--muted); }
+    form.search button {
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #6fd2ff, #3ea8e0);
+      color: #05121c;
+      font-weight: 700;
+      font-size: 14.5px;
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.15s ease;
+    }
+    form.search button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    .tiles {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin: 32px auto 0;
+      max-width: 640px;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      width: 96px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .tile .icon {
+      width: 88px;
+      height: 88px;
+      display: grid;
+      place-items: center;
+      border-radius: 22px;
+      background: linear-gradient(160deg, rgba(34, 56, 78, 0.95), rgba(17, 28, 40, 0.95));
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .tile .icon svg { width: 38px; height: 38px; color: var(--accent); }
+    .tile:hover .icon {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), 0 0 22px rgba(92, 200, 255, 0.18);
+    }
+    .tile span { color: #d7e7f2; }
+
+    /* Tarjetas inferiores estilo Brave */
+    .cards {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 18px;
+      padding: 0 22px 22px;
+      pointer-events: none;
+    }
+    .card {
+      pointer-events: auto;
+      background: rgba(17, 28, 40, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+      padding: 18px 22px;
+    }
+    .stats {
+      width: min(560px, 52vw);
+    }
+    .stats h2,
+    .about h2 {
+      margin: 0 0 12px;
+      font-size: 12px;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .stat .num {
+      font-size: clamp(22px, 2.4vw, 30px);
+      font-weight: 700;
+      color: #eaf6fd;
+      letter-spacing: -0.3px;
+      line-height: 1.15;
+    }
+    .stat .num.accent { color: #ffb37a; }
+    .stat .num.celeste { color: var(--accent); }
+    .stat .lbl {
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+    .stats-note {
+      margin: 10px 0 0;
+      font-size: 11.5px;
+      color: #6f92ab;
+    }
+    .about {
+      width: min(360px, 34vw);
+      text-align: left;
+    }
+    .about p {
+      margin: 0 0 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #c9dcea;
+    }
+    .about a { color: var(--accent-soft); text-decoration: none; }
+    .about a:hover { text-decoration: underline; }
+    .about .license {
+      margin: 0;
+      font-size: 11.5px;
+      color: #6f92ab;
+    }
+
+    @media (max-width: 900px) {
+      body { padding-bottom: 360px; }
+      .cards { flex-direction: column; align-items: stretch; }
+      .stats, .about { width: 100%; }
+    }
+    @media (max-width: 560px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="brand">Kürüf</h1>
+    <p class="tagline">El viento no deja rastro · navegación privada, rápida y ligera</p>
+
+    <form class="search" action="https://duckduckgo.com/" method="get">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input type="search" name="q" placeholder="Busca con DuckDuckGo…" autocomplete="off" autofocus>
+      <button type="submit">Buscar</button>
+    </form>
+
+    <nav class="tiles" aria-label="Accesos de Kürüf">
+      <a class="tile" href="https://github.com/peputogamer2/kuruf">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 7l-5 5 5 5"></path><path d="M16 7l5 5-5 5"></path><path d="M13.5 5l-3 14"></path>
+          </svg>
+        </span>
+        <span>GitHub</span>
+      </a>
+      <a class="tile" href="https://duckduckgo.com/">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+          </svg>
+        </span>
+        <span>DuckDuckGo</span>
+      </a>
+      <a class="tile" href="https://github.com/peputogamer2/kuruf/blob/main/docs/PRIVACY.md">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </span>
+        <span>Privacidad</span>
+      </a>
+      <a class="tile" href="https://github.com/peputogamer2/kuruf/blob/main/docs/GECKO.md">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5A2.5 2.5 0 016.5 3H20v16H6.5A2.5 2.5 0 004 21.5z"></path>
+            <path d="M4 5.5v16"></path><path d="M8 7h8"></path><path d="M8 11h6"></path>
+          </svg>
+        </span>
+        <span>Guía de Kürüf</span>
+      </a>
+      <a class="tile" href="#acerca">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 8h11a4 4 0 010 8H8"></path><path d="M6 5L3 8l3 3"></path>
+            <path d="M21 16H10a4 4 0 010-8h6"></path><path d="M18 19l3-3-3-3"></path>
+          </svg>
+        </span>
+        <span>Kürüf</span>
+      </a>
+    </nav>
+  </main>
+
+  <section class="cards">
+    <div class="card stats" aria-label="Estadísticas de bloqueo">
+      <h2>Estadísticas</h2>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="num accent" id="stat-blocked">—</div>
+          <div class="lbl">Rastreadores y anuncios bloqueados</div>
+        </div>
+        <div class="stat">
+          <div class="num celeste" id="stat-bytes">—</div>
+          <div class="lbl">Ancho de banda ahorrado (estimado)</div>
+        </div>
+        <div class="stat">
+          <div class="num" id="stat-time">—</div>
+          <div class="lbl">Tiempo ahorrado (estimado)</div>
+        </div>
+      </div>
+      <p class="stats-note" id="stats-note">Las cifras en vivo llegan del portero de Kürüf cuando está activo.</p>
+    </div>
+
+    <div class="card about" id="acerca" aria-label="Acerca de Kürüf">
+      <h2>Acerca de Kürüf</h2>
+      <p><strong>Kürüf</strong> es la palabra mapudungun para «viento». Motor LibreWolf/Firefox
+        sin telemetría + portero y escudo propios en Rust + esta interfaz.</p>
+      <p>Sin telemetría de Kürüf. Sin Google por defecto. Sin cuentas.
+        <a href="https://github.com/peputogamer2/kuruf">github.com/peputogamer2/kuruf</a></p>
+      <p class="license">v0.1.0 · GPL-3.0-or-later · Motor MPL-2.0 · No afiliado a Google, Mozilla ni Brave.</p>
+    </div>
+  </section>
+
+  <script>
+    // Cifras en vivo del escudo (solo si el portero de Kürüf está activo).
+    // Sin red externa: únicamente se consulta el portero local.
+    (function () {
+      var ENDPOINT = "http://127.0.0.1:8787/__kuruf/stats";
+      function fmtBytes(n) {
+        if (!isFinite(n) || n <= 0) return "0 KB";
+        var units = ["B", "KB", "MB", "GB"];
+        var i = 0;
+        while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+        return (i === 0 ? n : n.toFixed(1).replace(".", ",")) + " " + units[i];
+      }
+      function fmtTime(sec) {
+        if (!isFinite(sec) || sec <= 0) return "0 min";
+        if (sec < 60) return Math.round(sec) + " s";
+        var min = sec / 60;
+        if (min < 60) return Math.round(min) + " min";
+        return (min / 60).toFixed(1).replace(".", ",") + " h";
+      }
+      function fmtNum(n) {
+        try { return Math.round(n).toLocaleString("es-CL"); }
+        catch (e) { return String(Math.round(n)); }
+      }
+      fetch(ENDPOINT, { mode: "cors", cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+        .then(function (s) {
+          var blocked = Number(s.blocked_total) || 0;
+          document.getElementById("stat-blocked").textContent = fmtNum(blocked);
+          // Estimaciones honestas y etiquetadas como tales:
+          // ~60 KB por petición bloqueada y ~0,3 s de carga evitada.
+          document.getElementById("stat-bytes").textContent = fmtBytes(blocked * 60 * 1024);
+          document.getElementById("stat-time").textContent = fmtTime(blocked * 0.3);
+          document.getElementById("stats-note").textContent =
+            "Datos del portero de Kürüf · ancho de banda y tiempo son estimaciones (60 KB y 0,3 s por bloqueo).";
+        })
+        .catch(function () {
+          document.getElementById("stats-note").textContent =
+            "Portero de Kürüf no detectado en 127.0.0.1:8787; las cifras aparecerán cuando esté activo.";
+        });
+    })();
+  </script>
+</body>
+</html>

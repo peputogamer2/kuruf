@@ -6,7 +6,19 @@ license.workspace = true
 authors.workspace = true
 description = "Kürüf: interfaz de navegador en Rust (egui) — pestañas, omnibox, panel del escudo y ajustes"
 
+[lib]
+name = "kuruf_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kuruf-ui"
+path = "src/main.rs"
+
 [dependencies]
 kuruf-config = { path = "../kuruf-config" }
 kuruf-engine = { path = "../kuruf-engine" }
 kuruf-lists = { path = "../kuruf-lists" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+url = "2"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "clipboard"] }

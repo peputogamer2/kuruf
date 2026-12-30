@@ -25,9 +25,9 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 
 pub use kuruf_adblock::{
-    apply_remove_params, CosmeticCounts, CosmeticResult, DynamicAction, DynamicMatrix,
-    DynamicRule, DynamicType, EngineStats, FilterEngine, HtmlFilter, ListStats, MatchKind,
-    MatchedFilter, NetworkDecision, RemoveParam, RequestType, ScriptletCall,
+    apply_remove_params, CosmeticCounts, CosmeticResult, DynamicAction, DynamicMatrix, DynamicRule,
+    DynamicType, EngineStats, FilterEngine, HtmlFilter, ListStats, MatchKind, MatchedFilter,
+    NetworkDecision, RemoveParam, RequestType, ScriptletCall,
 };
 pub use kuruf_config::{
     Config, ConfigError, FiltersConfig, GeneralConfig, ListsConfig, ProxyConfig, StorageConfig,
@@ -249,9 +249,9 @@ impl Shield {
         };
 
         // 1. Privacidad siempre (salvo que esté desactivada en su config).
-        let privacy_res = self
-            .privacy
-            .sanitize_request(&req.url, req.document_url.as_deref(), &req.headers);
+        let privacy_res =
+            self.privacy
+                .sanitize_request(&req.url, req.document_url.as_deref(), &req.headers);
         let privacy_changed = privacy_res.url_changed || !privacy_res.changes.is_empty();
 
         let mut verdict = ShieldVerdict {
@@ -311,7 +311,9 @@ impl Shield {
             if let Some(token) = decision.redirect.clone() {
                 verdict.action = VerdictAction::Redirect;
                 verdict.redirect = Some(token);
-                self.counters.redirected_total.fetch_add(1, Ordering::Relaxed);
+                self.counters
+                    .redirected_total
+                    .fetch_add(1, Ordering::Relaxed);
             } else {
                 verdict.action = VerdictAction::Block;
             }
@@ -356,9 +358,7 @@ impl Shield {
                     .map(|r| r.raw.as_str())
                     .collect::<Vec<_>>()
                     .join(", ");
-                verdict
-                    .changes
-                    .push(format!("removed-param: {}", rules));
+                verdict.changes.push(format!("removed-param: {}", rules));
                 verdict.url = after;
             }
         }
@@ -609,7 +609,10 @@ mod tests {
         let v = shield.check(&req);
         assert_eq!(v.action, VerdictAction::Allow);
         assert_eq!(v.url, "https://utm.example/page?keep=2");
-        assert!(v.headers.iter().any(|(k, val)| k.eq_ignore_ascii_case("sec-gpc") && val == "1"));
+        assert!(v
+            .headers
+            .iter()
+            .any(|(k, val)| k.eq_ignore_ascii_case("sec-gpc") && val == "1"));
         assert!(v.changes.iter().any(|c| c.starts_with("removed-param")));
     }
 
@@ -710,7 +713,10 @@ mod tests {
 
     #[test]
     fn site_helpers() {
-        assert_eq!(normalize_site("https://Sub.Example.com:8443/path?q=1"), "sub.example.com");
+        assert_eq!(
+            normalize_site("https://Sub.Example.com:8443/path?q=1"),
+            "sub.example.com"
+        );
         assert_eq!(normalize_site("*.example.com"), "example.com");
         assert!(host_matches("a.b.example.com", "example.com"));
         assert!(!host_matches("notexample.com", "example.com"));

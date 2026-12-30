@@ -81,11 +81,11 @@ fn change_kind_strings() {
     );
     assert_eq!(PrivacyChangeKind::AddedGpc.as_str(), "added-gpc");
     assert_eq!(PrivacyChangeKind::AddedDnt.as_str(), "added-dnt");
-    assert_eq!(PrivacyChangeKind::StrippedHeader.as_str(), "stripped-header");
     assert_eq!(
-        PrivacyChangeKind::UpgradedHttps.as_str(),
-        "upgraded-https"
+        PrivacyChangeKind::StrippedHeader.as_str(),
+        "stripped-header"
     );
+    assert_eq!(PrivacyChangeKind::UpgradedHttps.as_str(), "upgraded-https");
 }
 
 // ---------------------------------------------------------------------------
@@ -170,7 +170,11 @@ fn tracking_params_cover_contract_list() {
     let mut sorted: Vec<&str> = list.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
-    assert_eq!(sorted.len(), list.len(), "tracking_params() tiene duplicados");
+    assert_eq!(
+        sorted.len(),
+        list.len(),
+        "tracking_params() tiene duplicados"
+    );
     for name in list {
         assert_eq!(*name, name.to_lowercase(), "{name} no está en minúsculas");
     }
@@ -183,7 +187,8 @@ fn tracking_params_cover_contract_list() {
 #[test]
 fn clean_url_removes_common_trackers_and_keeps_order() {
     let e = engine();
-    let input = "https://shop.example.com/path?a=1&utm_source=news&utm_medium=email&utm_campaign=spring\
+    let input =
+        "https://shop.example.com/path?a=1&utm_source=news&utm_medium=email&utm_campaign=spring\
 &utm_term=t&utm_content=c&utm_id=i&utm_name=n&utm_cid=x&utm_reader=r&utm_referrer=ref&utm_social=s\
 &utm_social-type=st&utm_brand=b&utm_pubreferrer=pr&utm_swu=sw&b=two&fbclid=FB&gclid=G&gbraid=GB\
 &wbraid=WB&dclid=D&gclsrc=GS&msclkid=M&twclid=TW&ttclid=TT&li_fat_id=LI&mc_cid=MC1&mc_eid=MC2\
@@ -195,7 +200,10 @@ fn clean_url_removes_common_trackers_and_keeps_order() {
 &pk_custom=y&mtm_custom=z&keep=ok#frag";
 
     let (clean, removed_name) = removed(input, &e);
-    assert_eq!(clean, "https://shop.example.com/path?a=1&b=two&keep=ok#frag");
+    assert_eq!(
+        clean,
+        "https://shop.example.com/path?a=1&b=two&keep=ok#frag"
+    );
     assert_eq!(removed_name.len(), 69);
     assert_eq!(removed_name[0], "utm_source");
     assert_eq!(removed_name[14], "utm_swu");
@@ -212,9 +220,14 @@ fn clean_url_removes_common_trackers_and_keeps_order() {
         "mtm_placement",
         "pk_kwd",
     ] {
-        assert!(removed_name.iter().any(|n| n == expected), "no se eliminó {expected}");
+        assert!(
+            removed_name.iter().any(|n| n == expected),
+            "no se eliminó {expected}"
+        );
     }
-    assert!(!removed_name.iter().any(|n| n == "a" || n == "b" || n == "keep"));
+    assert!(!removed_name
+        .iter()
+        .any(|n| n == "a" || n == "b" || n == "keep"));
 }
 
 #[test]
@@ -251,15 +264,24 @@ fn clean_url_only_trackers_drops_query_keeps_fragment() {
     let e = engine();
     assert_eq!(
         e.clean_url("https://example.com/p?utm_source=a&fbclid=b"),
-        ("https://example.com/p".to_string(), vec!["utm_source".to_string(), "fbclid".to_string()])
+        (
+            "https://example.com/p".to_string(),
+            vec!["utm_source".to_string(), "fbclid".to_string()]
+        )
     );
     assert_eq!(
         e.clean_url("https://example.com/p?utm_source=a#top"),
-        ("https://example.com/p#top".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/p#top".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
     assert_eq!(
         e.clean_url("https://example.com/p?utm_source=a#utm_source=b"),
-        ("https://example.com/p#utm_source=b".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/p#utm_source=b".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
 }
 
@@ -269,17 +291,26 @@ fn clean_url_handles_empty_segments_and_unusual_shapes() {
     // Segmentos vacíos se limpian al reconstruir (solo si hay algo que quitar).
     assert_eq!(
         e.clean_url("https://example.com/?a=1&&utm_source=2&"),
-        ("https://example.com/?a=1".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/?a=1".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
     // Parámetro sin '='.
     assert_eq!(
         e.clean_url("https://example.com/?utm_source&a=1"),
-        ("https://example.com/?a=1".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/?a=1".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
     // Nombre vacío se conserva.
     assert_eq!(
         e.clean_url("https://example.com/?=x&utm_source=1"),
-        ("https://example.com/?=x".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/?=x".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
     // El signo '?' sin query no se toca.
     assert_eq!(
@@ -289,7 +320,10 @@ fn clean_url_handles_empty_segments_and_unusual_shapes() {
     // Un parámetro con nombre de tracker como valor de otro no se toca.
     assert_eq!(
         e.clean_url("https://example.com/?next=utm_source&utm_source=1"),
-        ("https://example.com/?next=utm_source".to_string(), vec!["utm_source".to_string()])
+        (
+            "https://example.com/?next=utm_source".to_string(),
+            vec!["utm_source".to_string()]
+        )
     );
     // Codificación rara no provoca pánico.
     let (u, r) = e.clean_url("https://example.com/?%ZZ=%FF&utm%5Fsource=%E2%9C%93&ok=%");
@@ -345,9 +379,8 @@ fn clean_url_extra_params_case_insensitive() {
     cfg.extra_params = vec!["MyTracker".into(), "ref_code".into()];
     let e = PrivacyEngine::new(cfg);
 
-    let (clean, rem) = e.clean_url(
-        "https://example.com/?MYTRACKER=1&ref_code=abc&REF_CODE=def&other=1&fbclid=z",
-    );
+    let (clean, rem) =
+        e.clean_url("https://example.com/?MYTRACKER=1&ref_code=abc&REF_CODE=def&other=1&fbclid=z");
     assert_eq!(clean, "https://example.com/?other=1");
     assert_eq!(
         rem,
@@ -465,18 +498,11 @@ fn upgrade_http_to_https() {
     cfg.send_gpc = false;
     let e = PrivacyEngine::new(cfg);
 
-    let res = e.sanitize_request(
-        "http://example.com/a/b?utm_source=x&ok=1#frag",
-        None,
-        &[],
-    );
+    let res = e.sanitize_request("http://example.com/a/b?utm_source=x&ok=1#frag", None, &[]);
     assert_eq!(res.url, "https://example.com/a/b?ok=1#frag");
     assert!(res.upgraded);
     assert!(res.url_changed);
-    assert_eq!(
-        kinds(&res.changes),
-        vec!["upgraded-https", "removed-param"]
-    );
+    assert_eq!(kinds(&res.changes), vec!["upgraded-https", "removed-param"]);
     assert_eq!(
         res.changes[0].detail,
         "http://example.com/a/b?utm_source=x&ok=1#frag -> https://example.com/a/b?utm_source=x&ok=1#frag"
@@ -711,7 +737,10 @@ fn referer_cross_origin_strict_localhost_and_ips_fallback() {
 
 #[test]
 fn referer_without_document_url_keeps_incoming_for_strict_and_same_origin() {
-    for policy in [ReferrerPolicy::CrossOriginStrict, ReferrerPolicy::SameOrigin] {
+    for policy in [
+        ReferrerPolicy::CrossOriginStrict,
+        ReferrerPolicy::SameOrigin,
+    ] {
         let incoming = "https://news.example.com/a/b";
         let (ref_out, ch, _) =
             referer_result(policy, None, "https://other.example/", Some(incoming));
@@ -841,7 +870,10 @@ fn referer_header_name_is_case_insensitive() {
         Some("https://news.example.com/a/b"),
         &headers(&[("referer", "https://news.example.com/a/b")]),
     );
-    assert_eq!(get(&res.headers, "referer"), Some("https://news.example.com/"));
+    assert_eq!(
+        get(&res.headers, "referer"),
+        Some("https://news.example.com/")
+    );
     assert_eq!(res.headers[0].0, "referer");
     assert_eq!(kinds(&res.changes), vec!["rewrote-referrer"]);
 }
@@ -873,11 +905,7 @@ fn gpc_added_by_default_at_end() {
     );
     assert_eq!(
         res.headers,
-        headers(&[
-            ("User-Agent", "X"),
-            ("Accept", "*/*"),
-            ("Sec-GPC", "1")
-        ])
+        headers(&[("User-Agent", "X"), ("Accept", "*/*"), ("Sec-GPC", "1")])
     );
     assert_eq!(kinds(&res.changes), vec!["added-gpc"]);
     assert_eq!(res.changes[0].detail, "1");
@@ -1039,7 +1067,10 @@ fn strips_tracking_headers_preserving_order() {
         vec!["stripped-header", "stripped-header", "stripped-header"]
     );
     let details: Vec<&str> = res.changes.iter().map(|c| c.detail.as_str()).collect();
-    assert_eq!(details, vec!["X-Client-Data", "x-chrome-connected", "X-Chrome-Variations"]);
+    assert_eq!(
+        details,
+        vec!["X-Client-Data", "x-chrome-connected", "X-Chrome-Variations"]
+    );
 }
 
 #[test]
@@ -1071,10 +1102,16 @@ const HIGH_ENTROPY: [&str; 8] = [
 
 fn hint_headers() -> Vec<(String, String)> {
     let mut v = vec![
-        ("Sec-CH-UA".to_string(), "\"Chromium\";v=\"130\"".to_string()),
+        (
+            "Sec-CH-UA".to_string(),
+            "\"Chromium\";v=\"130\"".to_string(),
+        ),
         ("Sec-CH-UA-Mobile".to_string(), "?0".to_string()),
         ("Sec-CH-UA-Platform".to_string(), "\"Windows\"".to_string()),
-        ("Sec-CH-Prefers-Color-Scheme".to_string(), "dark".to_string()),
+        (
+            "Sec-CH-Prefers-Color-Scheme".to_string(),
+            "dark".to_string(),
+        ),
     ];
     for (i, name) in HIGH_ENTROPY.iter().enumerate() {
         v.push((name.to_string(), format!("v{i}")));
@@ -1117,7 +1154,11 @@ fn client_hints_minimize_removes_only_high_entropy() {
     let res = e.sanitize_request(
         "https://example.com/",
         None,
-        &headers(&[("sec-ch-ua-model", "X"), ("SEC-CH-UA-ARCH", "arm"), ("sec-ch-ua", "y")]),
+        &headers(&[
+            ("sec-ch-ua-model", "X"),
+            ("SEC-CH-UA-ARCH", "arm"),
+            ("sec-ch-ua", "y"),
+        ]),
     );
     assert_eq!(res.headers, headers(&[("sec-ch-ua", "y")]));
     assert_eq!(res.changes.len(), 2);
@@ -1269,7 +1310,11 @@ fn sanitize_is_idempotent() {
         Some("https://www.example.com/page"),
         &headers(&[("Referer", "https://www.example.com/page"), ("DNT", "0")]),
     );
-    let second = e.sanitize_request(&first.url, Some("https://www.example.com/page"), &first.headers);
+    let second = e.sanitize_request(
+        &first.url,
+        Some("https://www.example.com/page"),
+        &first.headers,
+    );
     assert_eq!(second.url, first.url);
     assert_eq!(second.headers, first.headers);
     assert!(second.changes.is_empty());

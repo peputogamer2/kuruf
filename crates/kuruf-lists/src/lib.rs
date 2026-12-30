@@ -63,12 +63,8 @@ mod store;
 mod update;
 
 pub use catalog::{internal_list_text, Catalog, ListEntry, INTERNAL_ID};
-pub use fetch::{
-    FetchError, Fetcher, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_SECS, DEFAULT_USER_AGENT,
-};
-pub use store::{
-    is_valid_list_id, now_unix, sha256_hex, ListMeta, ListSnapshot, ListStore,
-};
+pub use fetch::{FetchError, Fetcher, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_SECS, DEFAULT_USER_AGENT};
+pub use store::{is_valid_list_id, now_unix, sha256_hex, ListMeta, ListSnapshot, ListStore};
 pub use update::{update_lists, update_lists_with, UpdateReport};
 
 #[cfg(test)]
@@ -96,12 +92,7 @@ mod tests {
         let store = ListStore::new(&dir);
         let fetcher = Fetcher::new();
         // La lista interna se omite sin tocar la red ni el disco.
-        let report = update_lists(
-            catalog,
-            &store,
-            &fetcher,
-            &["kuruf-internal".to_owned()],
-        );
+        let report = update_lists(catalog, &store, &fetcher, &["kuruf-internal".to_owned()]);
         assert_eq!(report.skipped, vec!["kuruf-internal".to_owned()]);
         assert!(report.updated.is_empty() && report.failed.is_empty());
         let _ = std::fs::remove_dir_all(&dir);

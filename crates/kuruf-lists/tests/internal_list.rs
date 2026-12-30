@@ -82,10 +82,20 @@ fn header_and_line_endings() {
     assert!(text.ends_with('\n'));
     assert!(text.contains("! License: GPL-3.0-or-later"));
     assert!(text.contains("Kürüf"));
-    assert!(!text.contains("!#include"), "el motor no expande inclusiones");
+    assert!(
+        !text.contains("!#include"),
+        "el motor no expande inclusiones"
+    );
     for line in text.lines() {
-        assert_eq!(line, line.trim_end(), "espacios al final de línea: {line:?}");
-        assert!(line.is_ascii() || line.starts_with('!'), "regla no ASCII: {line:?}");
+        assert_eq!(
+            line,
+            line.trim_end(),
+            "espacios al final de línea: {line:?}"
+        );
+        assert!(
+            line.is_ascii() || line.starts_with('!'),
+            "regla no ASCII: {line:?}"
+        );
     }
 }
 
@@ -104,11 +114,20 @@ fn every_rule_is_valid_internal_subset() {
     let mut seen = HashSet::new();
     for rule in rule_lines() {
         assert!(seen.insert(rule), "regla duplicada: {rule}");
-        assert!(!rule.starts_with('@'), "sin excepciones en la lista interna: {rule}");
+        assert!(
+            !rule.starts_with('@'),
+            "sin excepciones en la lista interna: {rule}"
+        );
         assert!(!rule.contains("#@#"), "sin excepciones cosméticas: {rule}");
         assert!(!rule.contains("#?#"), "sin reglas procedurales: {rule}");
-        assert!(!rule.contains("#$#") && !rule.contains("#%#"), "extensión no soportada: {rule}");
-        assert!(!rule.contains("#$"), "opción de entidad no soportada: {rule}");
+        assert!(
+            !rule.contains("#$#") && !rule.contains("#%#"),
+            "extensión no soportada: {rule}"
+        );
+        assert!(
+            !rule.contains("#$"),
+            "opción de entidad no soportada: {rule}"
+        );
 
         if rule.contains("##") {
             validate_cosmetic(rule);
@@ -120,11 +139,20 @@ fn every_rule_is_valid_internal_subset() {
 
 fn validate_cosmetic(rule: &str) {
     let (domains, selector) = rule.split_once("##").expect("regla cosmética");
-    assert!(domains.is_empty(), "la lista interna solo usa cosmética genérica: {rule}");
+    assert!(
+        domains.is_empty(),
+        "la lista interna solo usa cosmética genérica: {rule}"
+    );
     assert!(!selector.trim().is_empty(), "selector vacío: {rule}");
-    assert!(!selector.contains('{') && !selector.contains('}'), "selector con llaves: {rule}");
+    assert!(
+        !selector.contains('{') && !selector.contains('}'),
+        "selector con llaves: {rule}"
+    );
     // Nada de +js(...) genéricos: podrían romper páginas.
-    assert!(!selector.starts_with("+js("), "scriptlet genérico no permitido: {rule}");
+    assert!(
+        !selector.starts_with("+js("),
+        "scriptlet genérico no permitido: {rule}"
+    );
     // Solo selectores planos: sin operadores procedurales del contrato.
     for proc_op in [
         ":has-text(",
@@ -142,13 +170,20 @@ fn validate_cosmetic(rule: &str) {
         ":style(",
         ":others(",
     ] {
-        assert!(!selector.contains(proc_op), "operador procedural {proc_op} en {rule}");
+        assert!(
+            !selector.contains(proc_op),
+            "operador procedural {proc_op} en {rule}"
+        );
     }
 }
 
 fn validate_network(rule: &str) {
     // Sin regex (no usamos `/.../` como patrón) y como mucho un `$`.
-    assert_eq!(rule.matches('$').count(), 1, "se esperaba exactamente un '$' en {rule}");
+    assert_eq!(
+        rule.matches('$').count(),
+        1,
+        "se esperaba exactamente un '$' en {rule}"
+    );
     let (pattern, options) = rule.split_once('$').expect("opciones");
     assert!(!pattern.is_empty(), "patrón vacío en {rule}");
     assert!(!options.is_empty(), "opciones vacías en {rule}");
@@ -199,7 +234,9 @@ fn validate_network(rule: &str) {
     }
 
     // El resto son dominios anclados `||dominio^` (o `||dominio/ruta`) y $third-party.
-    let rest = pattern.strip_prefix("||").unwrap_or_else(|| panic!("patrón sin anclar: {rule}"));
+    let rest = pattern
+        .strip_prefix("||")
+        .unwrap_or_else(|| panic!("patrón sin anclar: {rule}"));
     let split_at = rest.find(['^', '/']).unwrap_or(rest.len());
     let (domain, tail) = rest.split_at(split_at);
     assert!(!domain.is_empty(), "dominio vacío en {rule}");
@@ -226,7 +263,9 @@ fn validate_network(rule: &str) {
         "las reglas de dominio de la lista interna deben ser $third-party: {rule}"
     );
     assert!(
-        options.split(',').all(|o| matches!(o, "third-party" | "3p" | "script")),
+        options
+            .split(',')
+            .all(|o| matches!(o, "third-party" | "3p" | "script")),
         "opciones inesperadas para una regla de dominio: {rule}"
     );
 }
@@ -253,8 +292,11 @@ fn required_known_trackers_are_present() {
         "*$removeparam=gclid",
         "##.adsbygoogle",
     ] {
-        assert!(text.lines().any(|l| l == needle), "falta la regla: {needle}");
-        }
+        assert!(
+            text.lines().any(|l| l == needle),
+            "falta la regla: {needle}"
+        );
+    }
     // google-analytics.com no se bloquea en primera parte (no romper el propio sitio).
     assert!(!text.lines().any(|l| l.trim() == "||google-analytics.com^"));
 }
@@ -268,7 +310,9 @@ fn internal_snapshot_matches_embedded_text() {
         kuruf_lists::now_unix()
     ));
     let store = kuruf_lists::ListStore::new(&dir);
-    let snap = store.snapshot(INTERNAL_ID).expect("interna siempre disponible");
+    let snap = store
+        .snapshot(INTERNAL_ID)
+        .expect("interna siempre disponible");
     assert_eq!(snap.text, internal_list_text());
     assert_eq!(snap.meta.id, INTERNAL_ID);
     assert_eq!(snap.meta.url, None);

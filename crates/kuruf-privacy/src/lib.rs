@@ -463,8 +463,11 @@ impl PrivacyEngine {
             }
 
             if lower == "referer" {
-                match referer_action(cfg.referrer_policy, doc_parsed.as_ref(), final_parsed.as_ref())
-                {
+                match referer_action(
+                    cfg.referrer_policy,
+                    doc_parsed.as_ref(),
+                    final_parsed.as_ref(),
+                ) {
                     RefererAction::Keep => headers.push((name.clone(), value.clone())),
                     RefererAction::Remove => {
                         changes.push(PrivacyChange {
@@ -905,7 +908,10 @@ mod tests {
     #[test]
     fn hint_modes() {
         assert!(!hint_is_stripped("sec-ch-ua-model", ClientHintsMode::Allow));
-        assert!(hint_is_stripped("sec-ch-ua-model", ClientHintsMode::Minimize));
+        assert!(hint_is_stripped(
+            "sec-ch-ua-model",
+            ClientHintsMode::Minimize
+        ));
         assert!(!hint_is_stripped("sec-ch-ua", ClientHintsMode::Minimize));
         assert!(!hint_is_stripped(
             "sec-ch-prefers-color-scheme",

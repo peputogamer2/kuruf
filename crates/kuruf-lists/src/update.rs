@@ -95,7 +95,9 @@ fn run_updates(
             continue;
         }
         let Some(entry) = catalog.entry(id) else {
-            report.failed.push((id.clone(), "lista desconocida".to_owned()));
+            report
+                .failed
+                .push((id.clone(), "lista desconocida".to_owned()));
             continue;
         };
         let Some(url) = entry.url.as_deref() else {
@@ -194,9 +196,16 @@ mod tests {
         assert_eq!(report.updated, ids(&["ublock-filters"]));
         assert_eq!(report.skipped, ids(&["kuruf-internal"]));
         assert_eq!(report.failed.len(), 2);
-        assert_eq!(report.failed[0], ("no-existe".to_owned(), "lista desconocida".to_owned()));
+        assert_eq!(
+            report.failed[0],
+            ("no-existe".to_owned(), "lista desconocida".to_owned())
+        );
         assert_eq!(report.failed[1].0, "easylist");
-        assert!(report.failed[1].1.contains("503"), "mensaje: {}", report.failed[1].1);
+        assert!(
+            report.failed[1].1.contains("503"),
+            "mensaje: {}",
+            report.failed[1].1
+        );
         // Solo se descargaron las dos listas con URL (no la interna, no la desconocida,
         // no el duplicado).
         assert_eq!(calls.len(), 2);
@@ -219,7 +228,10 @@ mod tests {
         assert!(store.snapshot("easylist").is_none());
         assert_eq!(store.cached_ids(), vec!["ublock-filters".to_owned()]);
         // La interna sigue disponible.
-        assert_eq!(store.snapshot(INTERNAL_ID).unwrap().text, internal_list_text());
+        assert_eq!(
+            store.snapshot(INTERNAL_ID).unwrap().text,
+            internal_list_text()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -305,9 +317,15 @@ mod tests {
         assert_eq!(called, 1);
         assert_eq!(report.skipped, ids(&["sin-url"]));
         assert_eq!(report.updated, ids(&["con-url"]));
-        assert_eq!(report.failed, vec![("no-existe".to_owned(), "lista desconocida".to_owned())]);
+        assert_eq!(
+            report.failed,
+            vec![("no-existe".to_owned(), "lista desconocida".to_owned())]
+        );
         let snap = store.snapshot("con-url").expect("guardada");
-        assert_eq!(snap.meta.url.as_deref(), Some("https://example.org/con-url.txt"));
+        assert_eq!(
+            snap.meta.url.as_deref(),
+            Some("https://example.org/con-url.txt")
+        );
         assert!(is_valid_list_id(&snap.meta.id));
         assert_eq!(custom.entry("con-url").unwrap().group, "custom");
         let _ = fs::remove_dir_all(&dir);
@@ -334,12 +352,9 @@ mod tests {
         let blocker = dir.join("soy-un-archivo");
         fs::write(&blocker, b"x").unwrap();
         let store = ListStore::new(&blocker);
-        let report = update_lists_with(
-            Catalog::builtin(),
-            &store,
-            &ids(&["pgl"]),
-            &mut |_url| Ok("reglas\n".to_owned()),
-        );
+        let report = update_lists_with(Catalog::builtin(), &store, &ids(&["pgl"]), &mut |_url| {
+            Ok("reglas\n".to_owned())
+        });
         assert!(report.updated.is_empty());
         assert_eq!(report.failed.len(), 1);
         assert_eq!(report.failed[0].0, "pgl");
@@ -398,7 +413,12 @@ mod tests {
             timeout_secs: 5,
             ..Fetcher::new()
         };
-        let report = update_lists(&catalog, &store, &fetcher, &ids(&["local-test", "kuruf-internal"]));
+        let report = update_lists(
+            &catalog,
+            &store,
+            &fetcher,
+            &ids(&["local-test", "kuruf-internal"]),
+        );
         let _ = handle.join();
         assert_eq!(report.updated, ids(&["local-test"]));
         assert_eq!(report.skipped, ids(&["kuruf-internal"]));
@@ -449,8 +469,14 @@ mod tests {
         assert_eq!(report.updated, ids(&["con-hint"]));
         assert_eq!(report.failed.len(), 1);
         assert_eq!(report.failed[0].0, "sin-hint");
-        assert!(report.failed[0].1.contains("10 bytes"), "mensaje: {}", report.failed[0].1);
-        let snap = store.snapshot("con-hint").expect("guardada pese al límite pequeño");
+        assert!(
+            report.failed[0].1.contains("10 bytes"),
+            "mensaje: {}",
+            report.failed[0].1
+        );
+        let snap = store
+            .snapshot("con-hint")
+            .expect("guardada pese al límite pequeño");
         assert_eq!(snap.text.len(), 36);
         assert_eq!(snap.meta.bytes, 36);
         assert!(store.snapshot("sin-hint").is_none());

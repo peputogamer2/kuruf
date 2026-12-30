@@ -26,7 +26,11 @@ fn node_check(js: &str) -> Option<bool> {
         js.len()
     ));
     std::fs::write(&path, js).ok()?;
-    let res = Command::new("node").arg("--check").arg(&path).output().ok()?;
+    let res = Command::new("node")
+        .arg("--check")
+        .arg(&path)
+        .output()
+        .ok()?;
     let _ = std::fs::remove_file(&path);
     Some(res.status.success())
 }
@@ -41,17 +45,35 @@ fn basic_domain_matching_and_negatives() {
          ~excluded.com##.negated-only\n",
     );
     let r = e.cosmetic_for("https://example.com/page");
-    assert_eq!(keys(&r), vec![".generic", ".specific", ".conditional", ".negated-only"]);
-    assert_eq!(r.css, ".generic, .specific, .conditional, .negated-only { display: none !important; }");
+    assert_eq!(
+        keys(&r),
+        vec![".generic", ".specific", ".conditional", ".negated-only"]
+    );
+    assert_eq!(
+        r.css,
+        ".generic, .specific, .conditional, .negated-only { display: none !important; }"
+    );
     assert_eq!(r.counts.hide, 4);
     assert!(!r.elemhide && !r.generichide && !r.specifichide);
 
     // Subdominios heredan las reglas del dominio padre.
     let r = e.cosmetic_for("https://www.example.com/page");
-    assert_eq!(keys(&r), vec![".generic", ".specific", ".conditional", ".negated-only"]);
+    assert_eq!(
+        keys(&r),
+        vec![".generic", ".specific", ".conditional", ".negated-only"]
+    );
     // Y también las suyas propias.
     let r = e.cosmetic_for("https://sub.example.com/page");
-    assert_eq!(keys(&r), vec![".generic", ".specific", ".only-sub", ".conditional", ".negated-only"]);
+    assert_eq!(
+        keys(&r),
+        vec![
+            ".generic",
+            ".specific",
+            ".only-sub",
+            ".conditional",
+            ".negated-only"
+        ]
+    );
     // Exclusión con ~.
     let r = e.cosmetic_for("https://news.example.com/page");
     assert_eq!(keys(&r), vec![".generic", ".specific", ".negated-only"]);
@@ -68,8 +90,14 @@ fn basic_domain_matching_and_negatives() {
 fn only_negatives_rule_is_generic_and_domain_subdomains() {
     let e = engine_with("~example.com##.not-on-example\n");
     // example.com y subdominios quedan excluidos.
-    assert!(e.cosmetic_for("https://example.com/").hide_selectors.is_empty());
-    assert!(e.cosmetic_for("https://www.example.com/").hide_selectors.is_empty());
+    assert!(e
+        .cosmetic_for("https://example.com/")
+        .hide_selectors
+        .is_empty());
+    assert!(e
+        .cosmetic_for("https://www.example.com/")
+        .hide_selectors
+        .is_empty());
     assert_eq!(
         e.cosmetic_for("https://other.com/").hide_selectors,
         vec![".not-on-example".to_string()]
@@ -123,7 +151,10 @@ fn css_skips_unsafe_selectors_and_dedupes() {
     e.add_filter_list("a", "##.ad\n##.ad\n##.bad{color:red}\n##.bad2}\n");
     e.add_filter_list("b", "##.ad\n##.other\n");
     let r = e.cosmetic_for("https://site.test/");
-    assert_eq!(r.hide_selectors, vec![".ad".to_string(), ".other".to_string()]);
+    assert_eq!(
+        r.hide_selectors,
+        vec![".ad".to_string(), ".other".to_string()]
+    );
     assert_eq!(r.css, ".ad, .other { display: none !important; }");
     assert_eq!(r.counts.hide, 2);
 }
@@ -150,8 +181,14 @@ fn selector_exceptions_remove_specific_and_generic_rules() {
     assert_eq!(r.counts.exceptions_applied, 0);
     // Excepción genérica (#@# sin dominio) afecta a todos.
     let e2 = engine_with("##.ad\nexample.com##.ad\n#@#.ad\n");
-    assert!(e2.cosmetic_for("https://example.com/").hide_selectors.is_empty());
-    assert!(e2.cosmetic_for("https://other.com/").hide_selectors.is_empty());
+    assert!(e2
+        .cosmetic_for("https://example.com/")
+        .hide_selectors
+        .is_empty());
+    assert!(e2
+        .cosmetic_for("https://other.com/")
+        .hide_selectors
+        .is_empty());
 }
 
 #[test]
@@ -186,7 +223,10 @@ fn generichide_disables_generic_rules_only() {
     assert!(r.generichide);
     assert!(!r.elemhide);
     assert_eq!(r.hide_selectors, vec![".specific".to_string()]);
-    assert_eq!(r.procedural_selectors, vec!["div:has-text(spec)".to_string()]);
+    assert_eq!(
+        r.procedural_selectors,
+        vec!["div:has-text(spec)".to_string()]
+    );
     assert_eq!(r.scriptlets.len(), 1);
     assert_eq!(r.scriptlets[0].name, "set-constant");
     assert_eq!(r.html_filters.len(), 1);
@@ -201,7 +241,10 @@ fn generichide_disables_generic_rules_only() {
     assert!(!r.generichide);
     assert!(r.hide_selectors.contains(&".generic".to_string()));
     assert!(r.scriptlets.iter().any(|s| s.name == "nowebrtc"));
-    assert!(r.html_filters.iter().any(|h| !h.specific && h.selector == "div.gen-html"));
+    assert!(r
+        .html_filters
+        .iter()
+        .any(|h| !h.specific && h.selector == "div.gen-html"));
 }
 
 #[test]
@@ -311,7 +354,11 @@ fn html_filters_active_with_specific_flag() {
     let spec = r.html_filters.iter().find(|h| h.specific).unwrap();
     assert_eq!(spec.selector, "script:has-text(ads)");
     assert_eq!(spec.raw, "example.com##^script:has-text(ads)");
-    let generic = r.html_filters.iter().find(|h| h.selector == "div.ad-slot").unwrap();
+    let generic = r
+        .html_filters
+        .iter()
+        .find(|h| h.selector == "div.ad-slot")
+        .unwrap();
     assert!(!generic.specific);
     assert_eq!(generic.raw, "##^div.ad-slot");
     assert_eq!(r.counts.html, 3);
@@ -335,7 +382,10 @@ fn runtime_js_escapes_script_end_tags() {
 #[test]
 fn invalid_url_returns_empty_default() {
     let e = engine_with("##.ad\n@@*$elemhide\n");
-    assert_eq!(e.cosmetic_for("esto no es una url"), CosmeticResult::default());
+    assert_eq!(
+        e.cosmetic_for("esto no es una url"),
+        CosmeticResult::default()
+    );
     assert_eq!(e.cosmetic_for(""), CosmeticResult::default());
     // Una excepción de página con patrón * también aplica a about:blank.
     assert!(e.cosmetic_for("about:blank").elemhide);

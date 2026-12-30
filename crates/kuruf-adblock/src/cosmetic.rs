@@ -3,9 +3,7 @@
 //! filtros HTML y sus excepciones.
 
 use crate::util::{parse_domain_list, DomainList};
-use crate::{
-    CosmeticCounts, CosmeticResult, HtmlFilter, ScriptletCall,
-};
+use crate::{CosmeticCounts, CosmeticResult, HtmlFilter, ScriptletCall};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -62,7 +60,11 @@ pub(crate) fn parse_scriptlet_call(inner: &str) -> Option<ScriptletCall> {
     if name_raw.is_empty() {
         return None;
     }
-    let name = name_raw.strip_suffix(".js").unwrap_or(name_raw).trim().to_string();
+    let name = name_raw
+        .strip_suffix(".js")
+        .unwrap_or(name_raw)
+        .trim()
+        .to_string();
     if name.is_empty() {
         return None;
     }
@@ -127,7 +129,10 @@ pub(crate) enum CosmeticParse {
 /// Devuelve `true` si `selector` es seguro para incrustar en una regla CSS
 /// (se descartan selectores con llaves u otros caracteres que romperían el CSS).
 fn selector_is_css_safe(selector: &str) -> bool {
-    !selector.is_empty() && !selector.contains('{') && !selector.contains('}') && !selector.contains('\0')
+    !selector.is_empty()
+        && !selector.contains('{')
+        && !selector.contains('}')
+        && !selector.contains('\0')
 }
 
 /// Parsea una línea cosmética (el marcador ya fue localizado en `line`).
@@ -254,12 +259,18 @@ pub(crate) struct CosmeticIndex {
 impl CosmeticIndex {
     /// Construye el índice a partir de las reglas activas (ya sin badfilter ni
     /// filtros deshabilitados).
-    pub fn build(rules: Vec<Arc<CosmeticRule>>, exceptions: Vec<Arc<CosmeticExceptionRule>>) -> Self {
+    pub fn build(
+        rules: Vec<Arc<CosmeticRule>>,
+        exceptions: Vec<Arc<CosmeticExceptionRule>>,
+    ) -> Self {
         let mut idx = CosmeticIndex::default();
         for rule in rules {
             if rule.specific {
                 for d in &rule.domains.positives {
-                    idx.specific_rules.entry(d.clone()).or_default().push(rule.clone());
+                    idx.specific_rules
+                        .entry(d.clone())
+                        .or_default()
+                        .push(rule.clone());
                 }
             } else {
                 idx.generic_rules.push(rule);
@@ -268,7 +279,10 @@ impl CosmeticIndex {
         for ex in exceptions {
             if ex.specific {
                 for d in &ex.domains.positives {
-                    idx.specific_exceptions.entry(d.clone()).or_default().push(ex.clone());
+                    idx.specific_exceptions
+                        .entry(d.clone())
+                        .or_default()
+                        .push(ex.clone());
                 }
             } else {
                 idx.generic_exceptions.push(ex);
@@ -278,7 +292,12 @@ impl CosmeticIndex {
     }
 
     /// Reglas activas para `host` (ordenadas por `(list_id, order)`).
-    fn rules_for_host(&self, host: &str, include_generic: bool, include_specific: bool) -> Vec<Arc<CosmeticRule>> {
+    fn rules_for_host(
+        &self,
+        host: &str,
+        include_generic: bool,
+        include_specific: bool,
+    ) -> Vec<Arc<CosmeticRule>> {
         let mut out: Vec<Arc<CosmeticRule>> = Vec::new();
         if include_generic {
             for rule in &self.generic_rules {
