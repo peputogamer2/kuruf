@@ -253,16 +253,48 @@ fetch_step() {
     local checkout="${WORK_DIR}/chromium"
     local src="${checkout}/src"
     mkdir -p "$checkout"
-    if [ ! -d "${src}/.git" ]; then
+
+    # Reintentos con espera creciente para pasos de red: googlesource puede
+    # devolver HTTP 429 ("Short term server-time rate limit exceeded") cuando
+    # se lanzan muchos git en paralelo desde la IP del runner. Se usa -j 2 y,
+    # si un intento falla, se reanuda con gclient sync (que reutiliza lo ya
+    # descargado).
+    retry_net() {
+        local attempts="$1" delay="$2" label="$3"; shift 3
+        local attempt=1
+        while [ "$attempt" -le "$attempts" ]; do
+            info "intento ${attempt}/${attempts}: ${label}"
+            if "$@"; then return 0; fi
+            if [ "$attempt" -lt "$attempts" ]; then
+                warn "${label} fallo (intento ${attempt}/${attempts}); esperando ${delay}s antes de reintentar"
+                sleep "$delay"
+                delay=$(( delay * 2 ))
+            fi
+            attempt=$(( attempt + 1 ))
+        done
+        return 1
+    }
+
+    if [ ! -d "${src}/.git" ] && [ ! -f "${checkout}/.gclient" ]; then
         info "ejecutando 'fetch --nohooks chromium' en ${checkout} (descarga grande: decenas de GB)"
-        ( cd "$checkout" && run fetch --nohooks chromium )
-    else
-        info "fuente ya presente en ${src}"
+        if ! ( cd "$checkout" && fetch --nohooks chromium ); then
+            warn "'fetch --nohooks chromium' fallo a mitad (p. ej. HTTP 429 de googlesource); se reanuda con 'gclient sync --nohooks -j 2'"
+        fi
     fi
+    if [ ! -f "${checkout}/.gclient" ]; then
+        retry_net 3 30 "fetch --nohooks chromium" bash -c 'cd "$1" && fetch --nohooks chromium' _ "$checkout" \
+            || die "no se pudo crear el checkout de Chromium (fetch fallo 3 veces)"
+    fi
+    # gclient sync --nohooks es reanudable: completa lo que falte del primer sync.
+    retry_net 4 30 "gclient sync --nohooks -j 2 (completar descarga)" bash -c 'cd "$1" && gclient sync --nohooks -j 2' _ "$checkout" \
+        || die "gclient sync --nohooks fallo tras 4 intentos (posible limite de tasa persistente de googlesource)"
 
     info "fijando tag ${CHROMIUM_VERSION}"
-    run git -C "$src" fetch origin tag "$CHROMIUM_VERSION"
-    run git -C "$src" checkout -f "refs/tags/$CHROMIUM_VERSION"
+    retry_net 4 20 "git fetch origin tag ${CHROMIUM_VERSION}" git -C "$src" fetch origin tag "$CHROMIUM_VERSION" \
+        || die "no se pudo descargar el tag ${CHROMIUM_VERSION}"
+    # Rama local apuntando al tag (como docs/working_with_release_branches):
+    # gclient sync conserva mejor una rama local que un HEAD separado.
+    run git -C "$src" checkout -B "kuruf-${CHROMIUM_VERSION}" "refs/tags/${CHROMIUM_VERSION}"
 
     # Lee el TOOLCHAIN_HASH real del árbol antes de sincronizar (los hooks de
     # win_toolchain lo necesitan para la variable GYP_MSVS_HASH_<hash>).
@@ -293,8 +325,17 @@ fetch_step() {
         die "no se encontró .gclient tras 'fetch' (buscado en ${checkout}/.gclient, ${WORK_DIR}/.gclient y ${src}/.gclient)"
     fi
 
-    info "gclient sync -D --with_branch_heads --with_tags (sincroniza DEPS de Windows y ejecuta hooks, incluido win_toolchain)"
-    ( cd "$src" && run gclient sync -D --with_branch_heads --with_tags )
+    info "gclient sync -D --with_branch_heads --with_tags -j 2 (sincroniza DEPS de Windows y ejecuta hooks, incluido win_toolchain)"
+    retry_net 4 30 "gclient sync -D --with_branch_heads --with_tags -j 2" bash -c 'cd "$1" && gclient sync -D --with_branch_heads --with_tags -j 2' _ "$src" \
+        || die "gclient sync -D --with_branch_heads --with_tags fallo tras 4 intentos (posible limite de tasa de googlesource)"
+
+    # Comprobar que gclient sync no movio HEAD fuera del tag fijado.
+    local head_commit tag_commit
+    head_commit="$(git -C "$src" rev-parse HEAD 2>/dev/null || true)"
+    tag_commit="$(git -C "$src" rev-parse "refs/tags/${CHROMIUM_VERSION}^{commit}" 2>/dev/null || true)"
+    if [ -n "$tag_commit" ] && [ "$head_commit" != "$tag_commit" ]; then
+        die "gclient sync movio HEAD (${head_commit:0:12}) fuera del tag ${CHROMIUM_VERSION} (${tag_commit:0:12}); los DEPS sincronizados no corresponden al tag"
+    fi
 
     assert_chromium_version "$src"
     ok "fuentes de Chromium ${CHROMIUM_VERSION} listas para target Windows (cruzado)"
