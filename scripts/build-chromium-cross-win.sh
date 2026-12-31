@@ -275,22 +275,24 @@ fetch_step() {
         return 1
     }
 
-    if [ ! -d "${src}/.git" ] && [ ! -f "${checkout}/.gclient" ]; then
-        info "ejecutando 'fetch --nohooks chromium' en ${checkout} (descarga grande: decenas de GB)"
-        if ! ( cd "$checkout" && fetch --nohooks chromium ); then
-            warn "'fetch --nohooks chromium' fallo a mitad (p. ej. HTTP 429 de googlesource); se reanuda con 'gclient sync --nohooks -j 2'"
+    if [ ! -f "${checkout}/.gclient" ]; then
+        info "ejecutando 'fetch --nohooks --no-history chromium' en ${checkout} (clon superficial: solo la revision actual, mucho mas rapido y con muchas menos peticiones que el historial completo)"
+        if ! ( cd "$checkout" && fetch --nohooks --no-history chromium ); then
+            warn "'fetch --nohooks --no-history chromium' fallo a mitad (p. ej. HTTP 429 de googlesource); se reanuda con 'gclient sync --nohooks --no-history --reset --force'"
         fi
     fi
     if [ ! -f "${checkout}/.gclient" ]; then
-        retry_net 3 30 "fetch --nohooks chromium" bash -c 'cd "$1" && fetch --nohooks chromium' _ "$checkout" \
+        retry_net 3 30 "fetch --nohooks --no-history chromium" bash -c 'cd "$1" && fetch --nohooks --no-history chromium' _ "$checkout" \
             || die "no se pudo crear el checkout de Chromium (fetch fallo 3 veces)"
     fi
-    # gclient sync --nohooks es reanudable: completa lo que falte del primer sync.
-    retry_net 4 30 "gclient sync --nohooks -j 2 (completar descarga)" bash -c 'cd "$1" && gclient sync --nohooks -j 2' _ "$checkout" \
-        || die "gclient sync --nohooks fallo tras 4 intentos (posible limite de tasa persistente de googlesource)"
+    # gclient sync --nohooks es reanudable. --no-history mantiene el clon superficial;
+    # --reset/--force limpian repos DEPS a medio bajar que dejaron un intento fallido
+    # (evita "Your local changes would be overwritten by checkout").
+    retry_net 5 30 "gclient sync --nohooks --no-history --reset --force (completar descarga)" bash -c 'cd "$1" && gclient sync --nohooks --no-history --reset --force' _ "$checkout" \
+        || die "gclient sync --nohooks fallo tras 5 intentos (posible limite de tasa persistente de googlesource)"
 
-    info "fijando tag ${CHROMIUM_VERSION}"
-    retry_net 4 20 "git fetch origin tag ${CHROMIUM_VERSION}" git -C "$src" fetch origin tag "$CHROMIUM_VERSION" \
+    info "fijando tag ${CHROMIUM_VERSION} (fetch superficial del tag)"
+    retry_net 4 20 "git fetch --depth 1 origin tag ${CHROMIUM_VERSION}" git -C "$src" fetch --depth 1 origin tag "$CHROMIUM_VERSION" \
         || die "no se pudo descargar el tag ${CHROMIUM_VERSION}"
     # Rama local apuntando al tag (como docs/working_with_release_branches):
     # gclient sync conserva mejor una rama local que un HEAD separado.
@@ -325,9 +327,9 @@ fetch_step() {
         die "no se encontró .gclient tras 'fetch' (buscado en ${checkout}/.gclient, ${WORK_DIR}/.gclient y ${src}/.gclient)"
     fi
 
-    info "gclient sync -D --with_branch_heads --with_tags -j 2 (sincroniza DEPS de Windows y ejecuta hooks, incluido win_toolchain)"
-    retry_net 4 30 "gclient sync -D --with_branch_heads --with_tags -j 2" bash -c 'cd "$1" && gclient sync -D --with_branch_heads --with_tags -j 2' _ "$src" \
-        || die "gclient sync -D --with_branch_heads --with_tags fallo tras 4 intentos (posible limite de tasa de googlesource)"
+    info "gclient sync -D --with_branch_heads --with_tags --no-history (sincroniza DEPS de Windows en superficial y ejecuta hooks, incluido win_toolchain)"
+    retry_net 5 30 "gclient sync -D --with_branch_heads --with_tags --no-history" bash -c 'cd "$1" && gclient sync -D --with_branch_heads --with_tags --no-history' _ "$src" \
+        || die "gclient sync -D --with_branch_heads --with_tags --no-history fallo tras 5 intentos (posible limite de tasa de googlesource)"
 
     # Comprobar que gclient sync no movio HEAD fuera del tag fijado.
     local head_commit tag_commit
