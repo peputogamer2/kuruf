@@ -82,7 +82,7 @@ La VM Linux debe tener **Ubuntu 24.04 x86_64**, 16+ vCPU (recomendado 32), 64 GB
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git python3 python3-pip curl patch xz-utils lsb-release file
+sudo apt-get install -y git python3 python3-pip curl patch xz-utils lsb-release file libfuse2t64
 git clone https://github.com/peputogamer2/kuruf.git
 cd kuruf
 ./scripts/build-chromium-cross-win.sh --check \
@@ -108,7 +108,7 @@ Qué hace el script:
    `gclient sync -D --with_branch_heads --with_tags` (hooks incluidos: descarga
    dependencias de Windows y el toolchain desde el zip).
 2. **`--apply`**: verifica los vendors (SHA-256 + series de ungoogled-chromium y
-   ungoogled-chromium-windows), ejecuta `prune_binaries.py`, aplica la pila
+   ungoogled-chromium-windows), ejecuta `prune_binaries.py --keep-contingent-paths`, aplica la pila
    principal de ungoogled-chromium (`159.0.8154.112-1`, 107 parches) con
    `patches.py`, aplica después los parches de `ungoogled-chromium-windows`
    (`159.0.8154.112-1.1`) según el modo (por defecto el subconjunto seguro para
@@ -242,7 +242,7 @@ alternativa:
 - `chromium/upstream/ungoogled-chromium/` — pila principal (107 parches + utils).
 - `chromium/upstream/ungoogled-chromium-windows/` — 25 parches de Windows + licencia
   BSD-3-Clause (`VENDORING.md`, `SHA256SUMS`).
-- `chromium/args.gn` — args GN de Kürüf (49 flags verificados para Chromium 159,
+- `chromium/args.gn` — args GN de Kürüf (43 flags verificados para Chromium 159,
   incluidos los 3 `branding_path_*`).
 - `docs/win_cross.md` oficial: https://chromium.googlesource.com/chromium/src/+/main/docs/win_cross.md
 - `build/vs_toolchain.py` (tag 159.0.8154.112): https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.112/build/vs_toolchain.py

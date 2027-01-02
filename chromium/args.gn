@@ -126,28 +126,17 @@ enable_service_discovery = false
 #     chrome/common/features.gni:62.
 enable_hangout_services_extension = false
 
-# [K] Sin Google Lens de escritorio (búsqueda visual de Google).
-#     Verificado en components/lens/features.gni:16 (default = toolkit_views).
-#     También deja en false enable_lens_overlay_backend (derivado).
-enable_lens_desktop = false
-
-# [K] Sin "Compose / Help me write" (IA generativa de Chrome). Verificado en
-#     components/compose/features.gni:7 (default true en escritorio).
-enable_compose = false
-
-# [K] Sin traducción en dispositivo (modelo de IA descargable). Verificado en
-#     components/on_device_translation/buildflags/features.gni:8.
-enable_on_device_translation = false
+# NO poner en false: enable_lens_desktop, enable_compose,
+#     enable_on_device_translation, enable_captive_portal_detection,
+#     enable_background_mode ni enable_print_preview. Con cualquiera de ellos en
+#     false, `gn gen` falla en Chromium 159 para Windows (comprobado uno a uno:
+#     otros BUILD.gn dependen de esos targets sin condición). La IA de Google se
+#     desactiva con el parche core/ungoogled-chromium/disable-ai.patch y el resto
+#     con políticas (chromium/overlay/policies/).
 
 # [K] Sin "Guardar en Google Drive" en el visor de PDF. Verificado en
 #     pdf/features.gni:20 (default = enable_pdf).
 enable_pdf_save_to_drive = false
-
-# [K] Sin detección automática de portales cautivos (hace sondas HTTP de fondo;
-#     históricamente contra endpoints de Google). Verificado en
-#     components/captive_portal/core/features.gni:9. Los portales siguen siendo
-#     usables a mano (la pestaña de login automática ya no aparece).
-enable_captive_portal_detection = false
 
 # [K?] Opciones anti-Google que NO se activan (no verificadas o no deseadas):
 # enable_google_now = false         # NO EXISTE como arg GN en Chromium 159.
@@ -169,10 +158,6 @@ enable_captive_portal_detection = false
 enable_updater = false
 enable_update_notifications = false
 enable_platform_experience = false
-
-# [K] Sin apps en segundo plano al cerrar la ventana. Verificado en
-#     chrome/common/features.gni:48 (default true en escritorio).
-enable_background_mode = false
 
 # [U] Sin Chrome Remote Desktop (remoting). Verificado en
 #     remoting/remoting_enable.gni:13 (en Windows el default es true).
@@ -213,7 +198,7 @@ enable_extensions = true
 enable_pdf = true
 
 # -----------------------------------------------------------------------------
-# 5. Impresión: sin vista previa (WebUI pesada), con diálogo básico del sistema
+# 5. Impresión: vista previa y diálogo básico del sistema
 # -----------------------------------------------------------------------------
 # En Chromium 159 NO existe `enable_basic_printing` (ver notas al final).
 # Los args reales son enable_printing, enable_print_preview y
@@ -224,10 +209,8 @@ enable_pdf = true
 # [K] Impresión activada (valor por defecto en escritorio; explícito).
 enable_printing = true
 
-# [K] Sin vista previa de impresión (WebUI + PDF + compositor de impresión).
-#     Verificado en printing/buildflags/buildflags.gni:30 (default
-#     enable_printing && enable_pdf && !is_android).
-enable_print_preview = false
+# La vista previa de impresión queda con su valor por defecto (activada): con
+#     enable_print_preview = false `gn gen` falla (ver sección 2).
 
 # [K] Se conserva el diálogo de impresión básico del sistema.
 #     Verificado en printing/buildflags/buildflags.gni:34 (default
