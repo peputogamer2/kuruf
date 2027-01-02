@@ -294,7 +294,7 @@ apply_step() {
     local utils_dir="${REPO_ROOT}/${vendor_rel}/utils"
 
     info "prune_binaries.py (elimina binarios precompilados del arbol)"
-    run "${py}" "${utils_dir}/prune_binaries.py" "${src}" "${REPO_ROOT}/${vendor_rel}/pruning.list"
+    run "${py}" "${utils_dir}/prune_binaries.py" --keep-contingent-paths "${src}" "${REPO_ROOT}/${vendor_rel}/pruning.list"
 
     info "patches.py apply (107 parches de ungoogled-chromium ${UPSTREAM_TAG})"
     run "${py}" "${utils_dir}/patches.py" apply "${src}" "${REPO_ROOT}/${vendor_rel}/patches"

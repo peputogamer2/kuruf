@@ -213,6 +213,11 @@ check_requirements() {
     command -v xz >/dev/null 2>&1 || warn "no se encuentra xz (puede hacer falta para dependencias)"
     command -v lsb_release >/dev/null 2>&1 || warn "no se encuentra lsb_release (Chromium lo usa en install-build-deps.sh; en Debian/Ubuntu: apt install lsb-release)"
 
+    # build/ciopfs (lo usa vs_toolchain.py para montar el toolchain) enlaza con FUSE 2.
+    if command -v ldconfig >/dev/null 2>&1 && ! ldconfig -p | grep -q 'libfuse\.so\.2'; then
+        die "falta libfuse.so.2, necesaria para montar el toolchain de Windows (Ubuntu 24.04: apt install libfuse2t64; 22.04: libfuse2)"
+    fi
+
     local mem_kb mem_gb cpus disk_gb
     mem_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null || echo 0)"
     mem_gb=$(( mem_kb / 1024 / 1024 ))
@@ -456,7 +461,7 @@ apply_step() {
     local utils_dir="${VENDOR_DIR}/utils"
 
     info "prune_binaries.py (elimina binarios precompilados del árbol)"
-    run "$py" "${utils_dir}/prune_binaries.py" "$src" "${VENDOR_DIR}/pruning.list"
+    run "$py" "${utils_dir}/prune_binaries.py" --keep-contingent-paths "$src" "${VENDOR_DIR}/pruning.list"
 
     info "patches.py apply (${UPSTREAM_TAG}: pila principal de ungoogled-chromium)"
     run "$py" "${utils_dir}/patches.py" apply "$src" "${VENDOR_DIR}/patches"

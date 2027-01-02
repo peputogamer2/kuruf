@@ -37,7 +37,7 @@ escudo nativo en Rust compatible con la sintaxis y las listas de uBlock Origin.
 | `kuruf-ffi` — ABI C/JSON para incrustar el escudo en el fork (`include/kuruf.h`) | ✅ compilado y testeado |
 | `kuruf-cli` — `kuruf check / cosmetic / lists / proxy / config / version` | ✅ funcional |
 | `kuruf-ui` — interfaz en Rust/egui **0.38** con diseño moderno tipo Brave: pestañas compactas, omnibox en píldora con badge del escudo, nueva pestaña con aurora/tiles/estadísticas/«Acerca de Kürüf», panel del escudo, ajustes en 6 secciones, historial, marcadores, temas | ✅ 48 tests, compilado |
-| `chromium/` — vendor de ungoogled-chromium 159.0.8154.112-1 (107 parches), `args.gn` (46 flags verificados), overlay de marca, scripts de build, verificador offline | ✅ capa reproducible verificada; ⏳ compilar en una máquina/nube con Windows o Linux (ver `docs/CLOUD_BUILD.md`) |
+| `chromium/` — vendor de ungoogled-chromium 159.0.8154.112-1 (107 parches), `args.gn` (43 flags verificados), overlay de marca, scripts de build, verificador offline | ✅ capa reproducible verificada; ⏳ compilar en una máquina/nube con Windows o Linux (ver `docs/CLOUD_BUILD.md`) |
 | Integración UI Rust dentro del proceso de Chromium (FFI + host C++) | ⏳ fase 2 (diseñada en `docs/CHROMIUM_FORK.md`) |
 | **Kürüf Android** (todo Rust + Android System WebView) | ⏳ siguiente fase — diseño en `docs/ANDROID.md` |
 

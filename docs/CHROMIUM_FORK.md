@@ -45,7 +45,7 @@ navegador está marcado explícitamente como **no verificado**.
   (`-WithoutWinPatches` los omite); el cruzado Linux → Windows aplica por
   defecto el subconjunto seguro para host Linux (19/25; ver `docs/CROSS_WIN.md`).
 - **`chromium/args.gn` + `chromium/args.linux.gn`** son la configuración GN de
-  Kürüf: 49 flags activos (46 + 3 de marca), todos verificados contra el código
+  Kürüf: 43 flags activos (40 + 3 de marca), todos verificados contra el código
   de Chromium 159 (declaración real `declare_args()`), y documentados uno a uno
   en el propio archivo y en la tabla de la sección 4.
 - **`chromium/overlay/`** es la capa de marca/empaquetado/políticas: iconos,
@@ -75,7 +75,7 @@ navegador está marcado explícitamente como **no verificado**.
    SHA-256 + `series` de `chromium/upstream/ungoogled-chromium-windows`), y
    sobre `<workdir>/chromium/src` ejecuta, en este orden y con las utilidades
    de ungoogled:
-   - `utils/prune_binaries.py <src> pruning.list`
+   - `utils/prune_binaries.py --keep-contingent-paths <src> pruning.list`
    - `utils/patches.py apply <src> patches` (GNU patch, 107 parches en `series`)
    - `utils/patches.py apply <src> <ungoogled-chromium-windows>/patches`
      (25 parches de Windows; en el build nativo se aplican por defecto y se
@@ -123,10 +123,9 @@ La integridad offline se comprueba con `python scripts/check-chromium-vendor.py`
 | Telemetría / informes de red | `enable_reporting = false` (Reporting API/NEL) + `MetricsReportingEnabled: false` + parches de crash/telemetría | Flag verificado en `net/features.gni:36` |
 | Crash reporter / Breakpad / Crashpad | Parche `core/ungoogled-chromium/disable-crash-reporter.patch` (3 archivos) + `exclude_unwind_tables = true`. **No se encontró** ningún GN arg `enable_crashpad`/`enable_breakpad`/`use_crashpad` en Chromium 159 | Flag verificado en `compiler.gni:219`; ausencia comprobada en los 4 275 `.gn/.gni` indexados de los directorios relevantes (no se indexó el árbol completo, p. ej. Android/ChromeOS/terceros) |
 | Updater / notificaciones de actualización / platform experience | `enable_updater = false`, `enable_update_notifications = false`, `enable_platform_experience = false` (en Chromium sin marca Google ya valen `false`; se fijan explícitamente) | Verificados en `chrome/browser/buildflags.gni:13,16,20` |
-| IA / Lens / traducción en dispositivo / Guardar en Drive | `enable_compose = false`, `enable_on_device_translation = false`, `enable_lens_desktop = false`, `enable_pdf_save_to_drive = false` + parches `disable-ai`, `disable-ai-search-shortcuts` | Verificados en `components/compose/features.gni:7`, `components/on_device_translation/buildflags/features.gni:8`, `components/lens/features.gni:16`, `pdf/features.gni:20` |
+| IA / Lens / traducción en dispositivo / Guardar en Drive | `enable_pdf_save_to_drive = false` + parches `disable-ai`, `disable-ai-search-shortcuts` | Verificado en `pdf/features.gni:20`. Lens, Compose y la traducción en dispositivo se compilan: en `false` rompen `gn gen` |
 | Extensiones de Hangouts | `enable_hangout_services_extension = false` | Verificado en `chrome/common/features.gni:62` |
 | mDNS / descubrimiento de servicios | `enable_mdns = false`, `enable_service_discovery = false` | Verificados en `net/features.gni:32` y `chrome/common/features.gni:66` |
-| Detección de portal cautivo (sondas HTTP de fondo) | `enable_captive_portal_detection = false` (decisión Kürüf; los portales siguen siendo usables a mano) | Verificado en `components/captive_portal/core/features.gni:9` |
 | DNS del sistema / sin DoH | Políticas `BuiltInDnsClientEnabled: false`, `DnsOverHttpsMode: "off"` (ejemplo) | Nombres/valores verificados en `policy_definitions/` |
 | Sign-in / Sync / sugerencias / predicción de red / autofill | Políticas `BrowserSignin: 0`, `SyncDisabled: true`, `SearchSuggestEnabled: false`, `NetworkPredictionOptions: 2`, `UrlKeyedAnonymizedDataCollectionEnabled: false`, `PasswordManagerEnabled: false`, `Autofill*Enabled: false` (ejemplo) | Verificados en `policy_definitions/` |
 
@@ -152,10 +151,9 @@ fuera por defecto los 6 que dependen de un host Windows (ver
 | Sin Chrome Remote Desktop | `enable_remoting = false` | En Windows el default sería `true`; se elimina el host/cliente de remoting. |
 | Sin remoting de medios Cast | `enable_media_remoting = false` | Quita el código de Media Remoting y su RPC (~70 KB según el comentario de Chromium). |
 | WebGL por software | `enable_swiftshader = true` (valor por defecto de Chromium) | Se conserva: WebGL/WebGPU funcionan también en VMs o equipos sin GPU. Solo se usa como respaldo. |
-| Sin vista previa de impresión | `enable_print_preview = false` (se conservan `enable_printing = true` y `enable_basic_print_dialog = true`) | Quita la WebUI de print preview; queda el diálogo básico del sistema. |
-| Sin apps en segundo plano | `enable_background_mode = false` | No queda proceso residente al cerrar la última ventana. |
+| Sin apps en segundo plano | Política `BackgroundModeEnabled = false` (el flag GN en `false` rompe `gn gen`) | No queda proceso residente al cerrar la última ventana. |
 | Sin updater | `enable_updater = false` (+ `enable_update_notifications`, `enable_platform_experience`) | No se compila/empaqueta el updater. |
-| Sin extensiones de Hangouts, mDNS, service discovery, captive portal, Lens/Compose/traducción on-device/Drive | flags de la sección 3.1 | Menos código y menos peticiones de fondo. |
+| Sin extensiones de Hangouts, mDNS, service discovery, Guardar en Drive | flags de la sección 3.1 | Menos código y menos peticiones de fondo. |
 | Códecs propietarios **activados** (decisión Kürüf) | `proprietary_codecs = true`, `ffmpeg_branding = "Chrome"` | H.264/AAC/MP4 funcionan; coste pequeño de tamaño. Para el mínimo tamaño posible: `false` / `"Chromium"`. |
 
 Pendiente/opcional (existe en Chromium 159, **no activado**, comentado en
@@ -171,10 +169,10 @@ sin PGO puede rendir algo menos que un build oficial con PGO.
 
 ## 4. Flags GN de Kürüf: qué está verificado y qué no
 
-`chromium/args.gn` tiene **47 flags activos** (18 conservados de
-`flags.gn` de ungoogled, 0 cambiados y 29 añadidos por
+`chromium/args.gn` tiene **41 flags activos** (18 conservados de
+`flags.gn` de ungoogled, 0 cambiados y 23 añadidos por
 Kürüf, 3 de ellos de marca) y `chromium/args.linux.gn` añade 2 (`use_qt5`,
-`use_qt6`). Total: **49**.
+`use_qt6`). Total: **43**.
 
 Verificación realizada el 2026-12-30:
 
@@ -195,8 +193,12 @@ Verificación realizada el 2026-12-30:
    inexistentes conocidos.
 4. La sintaxis de `args.gn` y `args.linux.gn` se validó con un binario `gn`
    prebuilt (paquete CIPD `gn/gn/windows-amd64`, versión `2677 (03c15cfc6da5)`,
-   `gn format --stdin` → código 0). No se ejecutó `gn gen` contra el árbol
-   completo (no está descargado).
+   `gn format --stdin` → código 0). El 2027-01-02 se
+   ejecutó además `gn gen` (GN 2612, target Windows x64 desde Linux, con un SDK
+   de Windows simulado) contra el árbol 159.0.8154.112 con parches y marca:
+   termina sin errores tras quitar `enable_lens_desktop`, `enable_compose`,
+   `enable_on_device_translation`, `enable_captive_portal_detection`,
+   `enable_background_mode` y `enable_print_preview`, que en `false` lo rompen.
 5. Se revisaron los `assert()` de GN relevantes que usan estos flags (p. ej.
    `printing/BUILD.gn:19 assert(enable_printing)`,
    `third_party/widevine/cdm/BUILD.gn:15`, y aserciones dentro de targets
@@ -233,15 +235,10 @@ Verificación realizada el 2026-12-30:
 | `enable_mdns` | `false` | `net/features.gni:32` |
 | `enable_service_discovery` | `false` | `chrome/common/features.gni:66` |
 | `enable_hangout_services_extension` | `false` | `chrome/common/features.gni:62` |
-| `enable_lens_desktop` | `false` | `components/lens/features.gni:16` |
-| `enable_compose` | `false` | `components/compose/features.gni:7` |
-| `enable_on_device_translation` | `false` | `components/on_device_translation/buildflags/features.gni:8` |
 | `enable_pdf_save_to_drive` | `false` | `pdf/features.gni:20` |
-| `enable_captive_portal_detection` | `false` | `components/captive_portal/core/features.gni:9` |
 | `enable_updater` | `false` | `chrome/browser/buildflags.gni:16` |
 | `enable_update_notifications` | `false` | `chrome/browser/buildflags.gni:20` |
 | `enable_platform_experience` | `false` | `chrome/browser/buildflags.gni:13` |
-| `enable_background_mode` | `false` | `chrome/common/features.gni:48` |
 | `enable_remoting` | `false` | `remoting/remoting_enable.gni:13` |
 | `enable_media_remoting` | `false` | `media/media_options.gni:376` |
 | `enable_widevine` | `true` | `third_party/widevine/cdm/widevine.gni:14` |
@@ -249,7 +246,6 @@ Verificación realizada el 2026-12-30:
 | `enable_extensions` | `true` | `extensions/buildflags/buildflags.gni:48` |
 | `enable_pdf` | `true` | `pdf/features.gni:12` |
 | `enable_printing` | `true` | `printing/buildflags/buildflags.gni:13` |
-| `enable_print_preview` | `false` | `printing/buildflags/buildflags.gni:30` |
 | `enable_basic_print_dialog` | `true` | `printing/buildflags/buildflags.gni:34` |
 | `proprietary_codecs` | `true` | `build/config/features.gni:31` |
 | `ffmpeg_branding` | `"Chrome"` | `third_party/ffmpeg/ffmpeg_options.gni` (FFmpeg `69fcec93…`) |
@@ -393,7 +389,7 @@ cd chromium/src
 git fetch origin tag 159.0.8154.112 && git checkout -f refs/tags/159.0.8154.112
 gclient sync -D --with_branch_heads --with_tags
 # 2. vendor (con PATCH_BIN apuntando a GNU patch)
-python3 ../../chromium/upstream/ungoogled-chromium/utils/prune_binaries.py . ../../chromium/upstream/ungoogled-chromium/pruning.list
+python3 ../../chromium/upstream/ungoogled-chromium/utils/prune_binaries.py --keep-contingent-paths . ../../chromium/upstream/ungoogled-chromium/pruning.list
 python3 ../../chromium/upstream/ungoogled-chromium/utils/patches.py apply . ../../chromium/upstream/ungoogled-chromium/patches
 python3 ../../chromium/upstream/ungoogled-chromium/utils/patches.py apply . ../../chromium/upstream/ungoogled-chromium-windows/patches
 python3 ../../chromium/upstream/ungoogled-chromium/utils/domain_substitution.py apply \
@@ -454,7 +450,7 @@ comprobarlo tras compilar.
   y 25/25 con `--with-win-patches`.
 - `chromium_version.txt == 159.0.8154.112`, `revision.txt == 1`; `chrome/VERSION`
   del tag de Chromium coincide.
-- Existencia y declaración `declare_args()` de los 49 flags activos (incluidos
+- Existencia y declaración `declare_args()` de los 43 flags activos (incluidos
   los 3 `branding_path_*`, verificados en `build/config/chrome_build.gni:94-111`)
   contra el código del tag `159.0.8154.112` (incluyendo V8 y FFmpeg en las
   revisiones de `DEPS`) y ausencia de los flags descartados en los 4 275
@@ -478,7 +474,7 @@ comprobarlo tras compilar.
 - Que Chromium 159.0.8154.112 compile con estos flags, estos 107 parches y
   los parches de Windows (requiere Visual Studio 2026 / toolchain Linux +
   ~100 GB y horas). En particular: `is_official_build=true` +
-  `use_thin_lto=true` + `chrome_pgo_phase=0` + `enable_print_preview=false` +
+  `use_thin_lto=true` + `chrome_pgo_phase=0` +
   `enable_swiftshader=true` + flags de IA desactivados +
   `proprietary_codecs=true` + marca `kuruf` es una combinación verificada flag
   a flag, no compilada.

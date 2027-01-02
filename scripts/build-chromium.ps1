@@ -476,7 +476,7 @@ function Invoke-ApplyStep {
     $utilsDir = Join-Path $RepoRoot ($vendorRel + "\utils")
 
     Write-Info "prune_binaries.py (elimina binarios precompilados del arbol)"
-    Invoke-PythonStep -Py $py -Arguments @((Join-Path $utilsDir "prune_binaries.py"), $srcDir, (Join-Path $RepoRoot ($vendorRel + "\pruning.list"))) -Cwd $RepoRoot
+    Invoke-PythonStep -Py $py -Arguments @((Join-Path $utilsDir "prune_binaries.py"), "--keep-contingent-paths", $srcDir, (Join-Path $RepoRoot ($vendorRel + "\pruning.list"))) -Cwd $RepoRoot
 
     Write-Info ("patches.py apply (107 parches de ungoogled-chromium " + $UpstreamTag + ")")
     Invoke-PythonStep -Py $py -Arguments @((Join-Path $utilsDir "patches.py"), "apply", $srcDir, (Join-Path $RepoRoot ($vendorRel + "\patches"))) -Cwd $RepoRoot
